@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muscle Map</title>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<style>
+:root{
+  --bg:#0d1014; --panel:#151a21; --line:#232a34; --text:#e8ecf1; --muted:#8a96a6;
+  --body:#2a323d; --muscle:#38424f; --muscle-edge:#0d1014;
+  --primary:#ff4d3d; --secondary:#ffb23d; --accent:#4da3ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{display:grid;grid-template-columns:340px 1fr;height:100vh;height:100dvh}
+.list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.top{padding:14px 14px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+h1 a{font-size:12px;font-weight:500;color:var(--accent);text-decoration:none}
+input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chip{flex:none;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px;cursor:pointer}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.filter-note{font-size:12px;color:var(--secondary);padding:4px 0 0;display:none}
+.filter-note button{background:none;border:0;color:var(--accent);cursor:pointer;font-size:12px}
+ul{list-style:none;margin:0;padding:6px;overflow-y:auto;flex:1}
+li{padding:10px 12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+li:hover{background:#1c232c}
+li.sel{background:#2a1a1a;box-shadow:inset 3px 0 0 var(--primary)}
+li .cat{font-size:11px;color:var(--muted);flex:none}
+.count{font-size:12px;color:var(--muted);padding:2px 14px 8px}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;min-height:0;min-width:0}
+svg{width:100%;max-width:720px;height:auto;max-height:72vh}
+.info{width:100%;max-width:720px;padding:8px 4px}
+.info h2{margin:0 0 6px;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}
+.row b{font-size:12px;color:var(--muted);font-weight:600;width:78px}
+.tag{font-size:12px;padding:3px 9px;border-radius:999px;cursor:pointer}
+.tag.p{background:rgba(255,77,61,.18);color:#ff8a7f}
+.tag.s{background:rgba(255,178,61,.15);color:#ffc976}
+.hint{color:var(--muted);font-size:13px}
+.lbl{fill:var(--muted);font-size:11px;letter-spacing:.15em}
+.base{fill:var(--body)}
+.m{fill:var(--muscle);stroke:var(--muscle-edge);stroke-width:1.2;stroke-linejoin:round;cursor:pointer;transition:fill .25s}
+.m:hover{fill:#4a5666}
+.m.p{fill:var(--primary);filter:url(#glowP);animation:pulse 1.8s ease-in-out infinite}
+.m.s{fill:var(--secondary);filter:url(#glowS);opacity:.85}
+.m.hov{fill:var(--accent);filter:url(#glowS)}
+@keyframes pulse{50%{fill:#ff7a5c}}
+.switch{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:8px;background:var(--panel)}
+.switch button{border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:999px;font-size:13px;cursor:pointer}
+.switch button.on{background:var(--text);color:var(--bg)}
+.view-simple .real,.view-real .simple{display:none}
+.real .base{fill:#3b2c2a;stroke:#3b2c2a;stroke-width:3;stroke-linejoin:round}
+.real .tendon{fill:#cdb994;opacity:.75}
+.real .m{fill:#8a4743;stroke:#2a1c1b;stroke-width:.8}
+.real .m:hover{fill:#a65a54}
+.real .m.p{fill:#ff3b2f}
+.real .m.s{fill:#ffc23d}
+.real .m.hov{fill:var(--accent)}
+.ov{pointer-events:none}
+#three{display:none;position:relative;width:100%;max-width:720px;height:72vh;border-radius:14px;overflow:hidden}
+#three canvas{display:block;touch-action:none}
+#three .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+#three .credit{position:absolute;right:8px;bottom:6px;font-size:10px;color:#5d6876}
+#three .credit a{color:inherit}
+@media (max-width:760px){#three{height:42vh}}
+@media (max-width:760px){
+  .app{display:flex;flex-direction:column;height:auto}
+  .stage{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 16px 6px;border-bottom:1px solid var(--line)}
+  svg{max-height:38vh}
+  .info{padding:4px 0}
+  .info h2{font-size:16px;margin-bottom:2px}
+  .row b{width:70px}
+  .list{order:2;border-right:0}
+  ul{overflow:visible}
+  .top{padding:12px 16px 6px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="list">
+    <div class="top">
+      <h1>Your Exercises <a href="muscle-map.html" download="muscle-map.html">⬇ Download</a></h1>
+      <input id="q" placeholder="Search exercises…" autocomplete="off">
+      <div class="chips" id="chips"></div>
+      <div class="filter-note" id="fnote"></div>
+    </div>
+    <div class="count" id="count"></div>
+    <ul id="ul"></ul>
+  </div>
+  <div class="stage">
+    <div class="switch" id="sw"><button data-v="simple">Simple</button><button data-v="real">Realistic</button><button data-v="3d">3D</button></div>
+    <div id="three"><div class="msg" id="msg3d">Loading 3D model…</div>
+      <div class="credit">Model: <a href="https://github.com/organui/muscles-3d" target="_blank" rel="noopener">OrganUI Muscles</a> from BodyParts3D © DBCLS, CC BY-SA 2.1 JP</div></div>
+    <svg id="svg" viewBox="0 0 420 455" aria-label="Muscle map front and back">
+      <defs>
+        <filter id="glowP" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glowS" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <radialGradient id="shade" cx="45%" cy="40%" r="70%">
+          <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+        </radialGradient>
+      </defs>
+      <text class="lbl" x="100" y="450" text-anchor="middle">FRONT</text>
+      <text class="lbl" x="320" y="450" text-anchor="middle">BACK</text>
+      <g class="simple"><g id="front"></g><g id="back" transform="translate(220 0)"></g></g>
+      <g class="real"><g id="rfront"></g><g id="rback" transform="translate(220 0)"></g></g>
+    </svg>
+    <div class="info" id="info"></div>
+  </div>
+</div>
+<script>
+const NAMES={neck:"Neck",traps:"Upper Traps","upper-back":"Mid Back (Rhomboids / Mid-Lower Traps)","front-delts":"Front Delts","side-delts":"Side Delts","rear-delts":"Rear Delts","rotator-cuff":"Rotator Cuff","upper-chest":"Upper Chest",chest:"Chest",serratus:"Serratus",biceps:"Biceps",triceps:"Triceps",brachioradialis:"Brachioradialis","forearm-flexors":"Forearm Flexors","forearm-extensors":"Forearm Extensors",abs:"Abs",obliques:"Obliques",lats:"Lats","lower-back":"Lower Back (Erectors)",glutes:"Glutes","glute-med":"Glute Med","hip-flexors":"Hip Flexors",adductors:"Adductors",quads:"Quads",hamstrings:"Hamstrings",calves:"Calves",tibialis:"Tibialis"};
+
+// Left half of each view (x < 100); mirrored for the right half.
+const FRONT=[
+ ["base","M100,56 L90,56 L86,66 L72,80 L60,84 L66,112 L66,134 L70,170 L72,196 L64,212 L62,228 L100,240 Z"],
+ ["base","M60,84 L50,88 L44,100 L42,120 L40,150 L36,166 L32,190 L28,214 L26,232 L22,248 L24,262 L32,262 L36,246 L40,230 L46,210 L52,184 L56,166 L60,140 L64,116 Z"],
+ ["base","M62,216 L60,250 L60,296 L64,330 L62,352 L62,386 L66,412 L60,428 L82,430 L80,412 L84,388 L90,350 L90,330 L94,300 L98,250 L100,236 Z"],
+ ["neck","M90,58 L97,61 L97,77 L91,79 L86,69 Z"],
+ ["traps","M86,64 L88,75 L80,80 L70,82 L79,73 Z"],
+ ["front-delts","M70,83 L58,87 L55,97 L60,114 L68,106 L74,92 Z"],
+ ["side-delts","M56,87 L48,95 L45,108 L48,118 L56,114 L53,98 Z"],
+ ["upper-chest","M98,82 L77,84 L74,95 L98,97 Z"],
+ ["chest","M98,99 L74,97 L69,108 L72,122 L84,128 L98,126 Z"],
+ ["serratus","M69,124 L73,123 L79,133 L77,145 L71,147 L67,134 Z"],
+ ["abs","M98,130 L88,130 L87,145 L98,146 Z"],
+ ["abs","M98,149 L87,148 L87,164 L98,165 Z"],
+ ["abs","M98,168 L87,167 L88,184 L98,186 Z"],
+ ["abs","M98,189 L88,187 L91,208 L98,214 Z"],
+ ["obliques","M85,132 L80,134 L74,150 L72,172 L75,192 L86,206 L86,170 L84,150 Z"],
+ ["hip-flexors","M88,212 L80,218 L84,238 L92,226 Z"],
+ ["hip-flexors","M71,204 L65,214 L64,234 L71,226 Z"],
+ ["quads","M80,222 L73,240 L73,290 L78,312 L84,290 L86,246 Z"],
+ ["quads","M69,226 L63,250 L63,295 L68,322 L74,317 L71,292 L71,240 Z"],
+ ["quads","M86,282 L80,300 L80,318 L88,323 L92,306 L90,288 Z"],
+ ["adductors","M93,230 L88,252 L88,280 L92,284 L96,262 L98,238 Z"],
+ ["tibialis","M70,342 L66,362 L68,394 L72,406 L74,382 L76,352 Z"],
+ ["calves","M84,342 L80,354 L80,382 L86,394 L88,372 L88,350 Z"],
+ ["biceps","M55,118 L47,122 L43,140 L45,160 L51,164 L57,148 L59,128 Z"],
+ ["brachioradialis","M44,166 L38,175 L34,196 L32,214 L38,212 L46,190 L50,172 Z"],
+ ["forearm-flexors","M51,170 L47,190 L41,214 L44,228 L50,206 L55,182 Z"]
+];
+const BACK=[
+ ["base","M100,56 L90,56 L86,66 L72,80 L60,84 L66,112 L66,134 L70,170 L72,196 L64,212 L62,228 L100,240 Z"],
+ ["base","M60,84 L50,88 L44,100 L42,120 L40,150 L36,166 L32,190 L28,214 L26,232 L22,248 L24,262 L32,262 L36,246 L40,230 L46,210 L52,184 L56,166 L60,140 L64,116 Z"],
+ ["base","M62,216 L60,250 L60,296 L64,330 L62,352 L62,386 L66,412 L60,428 L82,430 L80,412 L84,388 L90,350 L90,330 L94,300 L98,250 L100,236 Z"],
+ ["neck","M91,57 L88,67 L95,65 L99,59 Z"],
+ ["traps","M100,61 L93,61 L88,71 L74,80 L85,86 L100,90 Z"],
+ ["upper-back","M100,92 L86,88 L80,98 L86,118 L96,140 L100,144 Z"],
+ ["rear-delts","M72,82 L60,86 L57,98 L62,110 L72,100 Z"],
+ ["side-delts","M58,87 L48,95 L45,108 L48,118 L57,112 Z"],
+ ["rotator-cuff","M77,97 L73,105 L78,118 L85,116 L83,101 Z"],
+ ["lats","M71,107 L66,117 L74,125 L80,120 Z"],
+ ["lats","M86,123 L71,126 L69,146 L75,170 L86,184 L96,187 L96,158 L93,145 Z"],
+ ["lower-back","M98,149 L92,151 L89,180 L89,204 L98,210 Z"],
+ ["glute-med","M84,196 L72,200 L66,214 L76,216 L88,206 Z"],
+ ["glutes","M98,215 L88,209 L74,217 L66,229 L68,250 L80,258 L98,254 Z"],
+ ["hamstrings","M68,257 L63,271 L63,305 L68,330 L76,324 L76,290 L76,262 Z"],
+ ["hamstrings","M80,262 L78,290 L80,326 L88,326 L92,300 L93,264 Z"],
+ ["adductors","M96,260 L94,272 L94,292 L98,288 L99,264 Z"],
+ ["calves","M66,345 L62,361 L64,385 L72,391 L76,367 L76,347 Z"],
+ ["calves","M80,345 L78,367 L80,389 L88,385 L90,361 L88,347 Z"],
+ ["calves","M66,394 L68,410 L78,412 L86,399 L78,395 Z"],
+ ["triceps","M56,116 L48,120 L44,140 L46,162 L52,166 L58,148 L60,126 Z"],
+ ["forearm-extensors","M46,168 L38,178 L34,200 L32,216 L40,214 L48,192 L52,172 Z"],
+ ["forearm-flexors","M53,174 L49,194 L43,216 L46,226 L52,204 L56,184 Z"]
+];
+
+// [name, category, primary, secondary, note]
+const EX=[
+ ["Barbell Back Squat","Legs",["quads","glutes"],["adductors","hamstrings","lower-back","abs","calves"]],
+ ["Zercher Squat","Legs",["quads","glutes"],["adductors","upper-back","traps","abs","biceps","lower-back"]],
+ ["Conventional Deadlift","Legs",["hamstrings","glutes","lower-back"],["traps","upper-back","lats","quads","forearm-flexors","adductors"],"Also logged as “Dead Lift”."],
+ ["Leg Press","Legs",["quads","glutes"],["adductors","hamstrings","calves"]],
+ ["Walking Lunges","Legs",["quads","glutes"],["hamstrings","adductors","glute-med","calves"]],
+ ["Leg Curl Machine","Legs",["hamstrings"],["calves"]],
+ ["Pistol Squat","Legs",["quads","glutes"],["glute-med","adductors","hamstrings","calves","abs"]],
+ ["Cossack Squat","Legs",["adductors","quads","glutes"],["hamstrings","glute-med","calves"]],
+ ["Nordic Curls","Legs",["hamstrings"],["calves","glutes"]],
+ ["Calf Raises","Legs",["calves"],[]],
+ ["Backwards Walking","Legs",["quads","tibialis"],["calves","glutes"]],
+ ["Back Extension","Legs",["lower-back"],["glutes","hamstrings"],"Also logged as “Back Extensions”."],
+ ["Incline Barbell Press","Push",["upper-chest","front-delts"],["chest","triceps"]],
+ ["Incline Dumbbell Press","Push",["upper-chest","front-delts"],["chest","triceps","serratus"]],
+ ["Bench Press","Push",["chest","triceps","front-delts"],["upper-chest","serratus"]],
+ ["Machine Chest Fly","Push",["chest"],["upper-chest","front-delts","serratus"]],
+ ["Overhead Press","Push",["front-delts","side-delts","triceps"],["traps","upper-chest","serratus","abs"]],
+ ["Lateral Raise","Push",["side-delts"],["front-delts","traps"],"Also logged as “Dumbbell Lateral Raises”."],
+ ["Seated Cable Row","Pull",["upper-back","lats"],["rear-delts","biceps","brachioradialis","traps","lower-back"]],
+ ["One Arm Seated Row","Pull",["lats","upper-back"],["rear-delts","biceps","brachioradialis","obliques"]],
+ ["Iso-Lateral Pulldown","Pull",["lats"],["upper-back","rear-delts","biceps","brachioradialis"]],
+ ["Assisted Pull Ups","Pull",["lats"],["upper-back","biceps","rear-delts","forearm-flexors","abs"]],
+ ["Bent Rows","Pull",["lats","upper-back"],["rear-delts","biceps","traps","lower-back","hamstrings"]],
+ ["Face Pulls","Pull",["rear-delts","rotator-cuff"],["upper-back","traps"]],
+ ["Dumbbell Shrugs","Pull",["traps"],["upper-back","neck","forearm-flexors"]],
+ ["Dead Hang","Pull",["forearm-flexors","lats"],["rotator-cuff","upper-back"]],
+ ["Wall Angels","Pull",["upper-back","rotator-cuff"],["rear-delts","traps","serratus"]],
+ ["Bicep Curl","Arms",["biceps"],["brachioradialis","forearm-flexors"]],
+ ["Hammer Curls","Arms",["brachioradialis","biceps"],["forearm-flexors"]],
+ ["Reverse Curls","Arms",["brachioradialis","forearm-extensors"],["biceps"]],
+ ["Tricep Pushdown","Arms",["triceps"],["forearm-extensors"]],
+ ["Skull Crusher","Arms",["triceps"],["forearm-extensors"]],
+ ["Wrist Curls","Arms",["forearm-flexors"],[]],
+ ["Farmer Carries","Arms",["forearm-flexors","traps"],["abs","obliques","glute-med","upper-back","calves"]],
+ ["Neck Training","Arms",["neck"],["traps"]],
+ ["Planks","Core",["abs"],["obliques","front-delts","glutes","quads"]],
+ ["Sit Ups","Core",["abs"],["hip-flexors","obliques"]],
+ ["Leg Raises","Core",["abs","hip-flexors"],["obliques"]],
+ ["Dragonfly","Core",["abs"],["hip-flexors","obliques","lats","lower-back"]],
+ ["Landmine Rotation","Core",["obliques","abs"],["front-delts","glutes","lower-back"]],
+ ["Cable Woodchops","Core",["obliques"],["abs","front-delts","serratus","glutes"]],
+ ["Kettlebell Halo","Core",["front-delts","side-delts","rotator-cuff"],["rear-delts","traps","triceps","abs","obliques"]],
+ ["Dead Bug","Core",["abs"],["obliques","hip-flexors"]],
+ ["Bird Dog","Core",["lower-back","glutes"],["abs","upper-back","rear-delts"]],
+ ["VO2 Max Intervals","Cardio",["quads","calves","glutes"],["hamstrings","hip-flexors"],"Main target is your heart and lungs: 4 min hard, 4 min rest, x4."],
+ ["Shadow Boxing","Cardio",["front-delts","obliques"],["side-delts","triceps","serratus","abs","calves"]],
+ ["Jumping","Cardio",["calves"],["quads","glutes","tibialis"]],
+ ["Hip 90/90 Stretch","Mobility",["glutes","glute-med"],["adductors","hip-flexors"],"Stretch, 60 sec per side."],
+ ["World's Greatest Stretch","Mobility",["hip-flexors","hamstrings"],["glutes","adductors","upper-back","obliques"],"5 reps per side."],
+ ["Cat-Cow","Mobility",["lower-back"],["abs","upper-back"],"10 reps."],
+ ["Thoracic Rotation","Mobility",["upper-back","obliques"],["lats","rotator-cuff"],"Half-kneeling, 10 reps per side."],
+ ["Hip Flexor Stretch","Mobility",["hip-flexors"],["quads"],"Kneeling, 60 sec per side."],
+ ["Ankle Mobility Wall Drill","Mobility",["calves"],["tibialis"],"10 reps per side."]
+];
+
+const NS="http://www.w3.org/2000/svg";
+function build(g,parts){
+  const halves=[document.createElementNS(NS,"g"),document.createElementNS(NS,"g")];
+  halves[1].setAttribute("transform","translate(200 0) scale(-1 1)");
+  halves.forEach(h=>{
+    parts.forEach(([m,d])=>{
+      const p=document.createElementNS(NS,"path");
+      p.setAttribute("d",d);
+      if(m==="base")p.setAttribute("class","base");
+      else{p.setAttribute("class","m");p.dataset.m=m;
+        const t=document.createElementNS(NS,"title");t.textContent=NAMES[m];p.appendChild(t);}
+      h.appendChild(p);
+    });
+    g.appendChild(h);
+  });
+  const head=document.createElementNS(NS,"ellipse");
+  Object.entries({cx:100,cy:36,rx:17,ry:21,class:"base"}).forEach(([k,v])=>head.setAttribute(k,v));
+  g.insertBefore(head,g.firstChild);
+}
+build(document.getElementById("front"),FRONT);
+build(document.getElementById("back"),BACK);
+
+// Realistic view: curved anatomical shapes, left half, [muscle, path, fibre angle]
+const BASE_T="M100,54 L91,55 L88,64 L76,76 L60,80 L64,110 L66,134 L70,170 L72,196 L64,212 L62,228 L100,242 Z";
+const BASE_A="M60,80 L50,84 L44,98 L42,120 L40,150 L36,166 L32,190 L28,214 L27,226 L37,228 L40,220 L46,206 L52,184 L56,166 L60,140 L64,116 Z";
+const BASE_L="M62,214 L60,250 L60,296 L64,330 L62,352 L62,386 L66,410 L80,412 L84,388 L90,350 L92,330 L95,300 L98,250 L100,236 Z";
+const HEAD="M100,10 C89,10 83,19 83,33 C83,45 89,56 100,58 Z";
+const HAND="M33,222 C29,230 27,240 28,250 C30,256 34,258 38,254 C40,246 41,236 40,226 Z";
+const FOOT="M66,408 C62,416 60,424 62,430 L82,431 C83,424 81,416 79,408 Z";
+const RFRONT=[
+ ["base",BASE_T],["base",BASE_A],["base",BASE_L],["base",HEAD],["base",HAND],["base",FOOT],
+ ["tendon","M100,128 L98,128 L98,214 L100,216 Z"],
+ ["tendon","M76,314 C73,322 75,331 82,336 C88,334 91,326 89,318 Z"],
+ ["neck","M93,50 C92,60 95,70 98,79 L95,80 C91,72 88,62 89,52 Z",70],
+ ["traps","M89,60 C86,68 78,74 66,78 C76,80 86,79 95,78 C92,72 90,66 89,60 Z",160],
+ ["side-delts","M58,80 C50,82 45,90 44,100 C44,108 46,116 50,122 C51,112 52,100 56,90 Z",95],
+ ["front-delts","M70,80 C60,80 52,86 50,96 C50,104 52,112 56,118 C60,110 66,100 76,90 C76,86 74,82 70,80 Z",100],
+ ["upper-chest","M98,82 C90,81 80,82 73,86 C72,90 73,94 75,97 C84,95 92,95 98,96 Z",170],
+ ["chest","M98,97 C90,96 82,97 75,98 C71,104 69,112 70,120 C74,128 84,132 98,130 Z",160],
+ ["serratus","M70,122 C68,126 68,130 70,134 L77,131 C75,128 73,125 70,122 Z",30],
+ ["serratus","M70,136 C69,140 70,144 72,147 L79,143 C77,140 74,138 70,136 Z",30],
+ ["serratus","M72,149 C72,153 73,156 75,158 L81,154 C79,152 76,150 72,149 Z",30],
+ ["obliques","M86,134 C80,136 77,140 75,148 C72,162 72,178 76,192 C80,200 85,204 88,206 C87,196 86,186 86,176 C86,162 86,148 86,134 Z",60],
+ ["abs","M98,133 L89,133 C87,138 87,143 88,148 L98,148 Z",90],
+ ["abs","M98,151 L88,151 C87,156 87,161 88,166 L98,166 Z",90],
+ ["abs","M98,169 L88,169 C87,174 87,179 89,184 L98,185 Z",90],
+ ["abs","M98,188 L89,187 C89,196 92,206 98,214 Z",90],
+ ["hip-flexors","M75,198 C70,204 67,212 66,222 C68,228 70,232 72,234 C73,224 75,214 78,206 Z",80],
+ ["hip-flexors","M89,210 C84,214 80,220 78,228 C82,232 86,236 90,240 C92,230 92,220 89,210 Z",60],
+ ["adductors","M92,232 C89,244 88,258 88,272 C89,280 91,286 92,288 C95,272 97,256 98,240 Z",100],
+ ["quads","M70,230 C64,246 62,264 62,284 C62,300 65,312 70,320 C73,314 74,306 74,296 C72,280 72,262 75,244 Z",95],
+ ["quads","M80,232 C76,246 74,262 74,280 C74,294 76,304 80,312 C84,302 86,290 86,276 C86,260 84,246 80,232 Z",90],
+ ["quads","M88,284 C83,292 81,302 82,312 C84,318 88,322 93,322 C94,314 93,302 90,290 Z",110],
+ ["hip-flexors","M78,226 C82,236 86,252 89,272 C91,290 92,306 93,318 L90,320 C88,304 86,288 83,270 C80,254 77,240 75,230 Z",75],
+ ["calves","M68,344 C64,354 63,368 65,382 L68,384 C67,370 68,356 70,346 Z",90],
+ ["tibialis","M74,342 C70,352 68,366 69,382 C70,394 72,402 74,408 C76,398 77,384 77,370 C78,360 77,350 74,342 Z",92],
+ ["calves","M84,342 C80,350 79,362 80,374 C82,384 85,390 88,392 C89,380 89,366 88,354 Z",90],
+ ["biceps","M45,140 C42,148 42,158 44,166 L47,164 C46,156 46,148 47,140 Z",95],
+ ["biceps","M56,118 C50,120 46,128 45,140 C45,152 47,160 50,166 C54,162 57,154 58,144 C59,134 58,126 56,118 Z",92],
+ ["brachioradialis","M46,166 C40,172 36,184 34,196 C33,204 33,210 34,214 C38,206 42,196 46,186 C48,178 49,172 48,168 Z",70],
+ ["forearm-flexors","M51,170 C49,180 46,192 42,204 C40,212 39,218 40,224 C44,218 48,208 51,198 C54,188 55,178 54,172 Z",75]
+];
+const RBACK=[
+ ["base",BASE_T],["base",BASE_A],["base",BASE_L],["base",HEAD],["base",HAND],["base",FOOT],
+ ["tendon","M74,392 C76,398 78,404 78,410 L82,410 C82,402 84,396 86,392 Z"],
+ ["traps","M100,58 C96,60 92,62 90,64 C86,70 78,76 66,80 C76,84 88,88 100,92 Z",160],
+ ["upper-back","M100,92 C92,90 84,90 78,92 C82,104 88,120 96,138 C98,142 99,144 100,146 Z",30],
+ ["upper-back","M84,100 C82,108 84,116 88,124 L92,124 C89,116 86,108 84,100 Z",40],
+ ["side-delts","M58,82 C50,84 45,92 44,102 C44,110 46,118 50,122 C52,112 54,100 58,90 Z",95],
+ ["rear-delts","M74,82 C64,82 56,88 54,98 C56,106 60,110 64,110 C66,100 70,92 76,86 Z",20],
+ ["rotator-cuff","M78,94 C74,98 72,104 72,110 C76,114 82,116 86,114 C84,106 82,100 78,94 Z",20],
+ ["lats","M70,110 C66,114 66,120 68,124 C72,124 78,122 82,118 C78,116 74,113 70,110 Z",20],
+ ["lats","M88,124 C82,122 74,124 68,126 C66,138 68,152 72,166 C76,178 84,188 96,192 C96,180 96,168 94,156 C92,146 90,134 88,124 Z",60],
+ ["lower-back","M98,148 C94,150 92,156 91,166 C90,180 90,194 92,206 C94,208 96,210 98,212 Z",90],
+ ["glute-med","M86,196 C78,198 72,204 68,212 C72,216 78,218 84,216 C88,210 90,204 86,196 Z",30],
+ ["glutes","M98,212 C92,208 84,210 76,216 C68,222 64,232 66,244 C68,254 76,260 86,260 C92,260 96,258 98,256 Z",40],
+ ["hamstrings","M70,256 C64,270 62,288 64,306 C66,318 70,326 74,332 C76,320 77,304 77,288 C77,276 76,264 74,258 Z",95],
+ ["hamstrings","M82,262 C78,276 78,292 80,308 C82,320 86,328 90,332 C92,318 93,302 93,288 C93,276 92,266 90,262 Z",85],
+ ["adductors","M95,260 C93,270 93,282 95,292 L98,290 C99,280 99,270 98,262 Z",90],
+ ["calves","M70,338 C64,348 62,360 64,374 C66,384 70,390 74,392 C76,382 77,368 76,354 C75,346 73,340 70,338 Z",92],
+ ["calves","M82,338 C78,346 77,358 78,372 C80,384 84,392 88,394 C90,384 91,370 90,356 C89,346 86,340 82,338 Z",88],
+ ["calves","M68,390 C68,398 70,404 73,408 C74,400 74,396 74,392 Z",90],
+ ["triceps","M56,116 C50,118 46,126 44,138 C43,150 45,160 48,168 C52,166 56,158 58,148 C60,136 59,124 56,116 Z",92],
+ ["forearm-extensors","M47,170 C41,178 37,190 34,202 C33,210 33,216 34,220 C38,212 43,200 47,190 C50,182 51,174 50,170 Z",70],
+ ["forearm-flexors","M53,174 C51,186 48,198 44,210 C43,216 43,222 44,226 C48,218 52,206 54,194 C56,186 56,178 55,174 Z",75]
+];
+const defs=document.querySelector("defs");
+function fibre(a){
+  const id="fib"+a;
+  if(!document.getElementById(id)){
+    const p=document.createElementNS(NS,"pattern");
+    Object.entries({id,width:3,height:3,patternUnits:"userSpaceOnUse",patternTransform:`rotate(${a})`}).forEach(([k,v])=>p.setAttribute(k,v));
+    p.innerHTML='<line x1="0" y1="0" x2="0" y2="3" stroke="#000" stroke-opacity=".35" stroke-width=".7"/>';
+    defs.appendChild(p);
+  }
+  return `url(#${id})`;
+}
+function buildReal(g,parts){
+  [0,1].forEach(i=>{
+    const h=document.createElementNS(NS,"g");
+    if(i)h.setAttribute("transform","translate(200 0) scale(-1 1)");
+    parts.forEach(([m,d,a])=>{
+      const p=document.createElementNS(NS,"path");p.setAttribute("d",d);
+      if(m==="base"||m==="tendon"){p.setAttribute("class",m);h.appendChild(p);return;}
+      p.setAttribute("class","m");p.dataset.m=m;
+      const t=document.createElementNS(NS,"title");t.textContent=NAMES[m];p.appendChild(t);h.appendChild(p);
+      // The group's mirror transform also mirrors the pattern, so one angle serves both halves.
+      [fibre(a),"url(#shade)"].forEach(f=>{
+        const o=document.createElementNS(NS,"path");o.setAttribute("d",d);o.setAttribute("class","ov");o.setAttribute("fill",f);h.appendChild(o);});
+    });
+    g.appendChild(h);
+  });
+}
+buildReal(document.getElementById("rfront"),RFRONT);
+buildReal(document.getElementById("rback"),RBACK);
+
+const svgEl=document.getElementById("svg"),sw=document.getElementById("sw");
+function push3D(){if(window.mm3d)mm3d.update({p:sel?sel[2]:[],s:sel?sel[3]:[],hov:muscleFilter});}
+function setView(v){
+  const is3d=v==="3d";
+  svgEl.style.display=is3d?"none":"";
+  document.getElementById("three").style.display=is3d?"block":"none";
+  if(is3d){if(window.mm3d)mm3d.show().then(push3D);else window.want3d=true;}
+  else svgEl.setAttribute("class","view-"+v);
+  [...sw.children].forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  try{localStorage.setItem("mm-view",v);}catch(e){}
+}
+sw.onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v);};
+let saved="simple";try{saved=localStorage.getItem("mm-view")||"simple";}catch(e){}
+setView(saved);
+
+const muscles=[...document.querySelectorAll(".m")];
+const ul=document.getElementById("ul"),info=document.getElementById("info");
+const cats=["All","Legs","Push","Pull","Arms","Core","Cardio","Mobility"];
+let cat="All",query="",muscleFilter=null,sel=null;
+
+const chips=document.getElementById("chips");
+cats.forEach(c=>{const b=document.createElement("button");b.className="chip"+(c==="All"?" on":"");b.textContent=c;
+  b.onclick=()=>{cat=c;[...chips.children].forEach(x=>x.classList.toggle("on",x===b));render();};chips.appendChild(b);});
+document.getElementById("q").oninput=e=>{query=e.target.value.toLowerCase();render();};
+
+function render(){
+  const items=EX.filter(e=>(cat==="All"||e[1]===cat)&&e[0].toLowerCase().includes(query)&&
+    (!muscleFilter||e[2].includes(muscleFilter)||e[3].includes(muscleFilter)));
+  ul.innerHTML="";
+  items.forEach(e=>{const li=document.createElement("li");if(sel===e)li.className="sel";
+    li.innerHTML=`<span>${e[0]}</span><span class="cat">${e[1]}</span>`;li.onclick=()=>select(e);ul.appendChild(li);});
+  document.getElementById("count").textContent=`${items.length} of ${EX.length} exercises`;
+  const fn=document.getElementById("fnote");
+  if(muscleFilter){fn.style.display="block";fn.innerHTML=`Showing exercises that hit <b>${NAMES[muscleFilter]}</b> <button id="clr">clear</button>`;
+    document.getElementById("clr").onclick=()=>{muscleFilter=null;muscles.forEach(m=>m.classList.remove("hov"));render();if(!sel)idle();push3D();};}
+  else fn.style.display="none";
+}
+function tags(list,c){return list.map(m=>`<span class="tag ${c}" data-m="${m}">${NAMES[m]}</span>`).join("")||'<span class="hint">—</span>';}
+function select(e){
+  sel=e;muscleFilter=null;
+  muscles.forEach(m=>{m.classList.remove("p","s","hov");
+    if(e[2].includes(m.dataset.m))m.classList.add("p");else if(e[3].includes(m.dataset.m))m.classList.add("s");});
+  info.innerHTML=`<h2>${e[0]}</h2><div class="row"><b>PRIMARY</b>${tags(e[2],"p")}</div>
+    <div class="row"><b>SECONDARY</b>${tags(e[3],"s")}</div>${e[4]?`<div class="hint">${e[4]}</div>`:""}`;
+  info.querySelectorAll(".tag").forEach(t=>t.onclick=()=>filterMuscle(t.dataset.m));
+  render();push3D();
+  if(matchMedia("(max-width:760px)").matches)window.scrollTo({top:0,behavior:"smooth"});
+}
+function filterMuscle(m){
+  muscleFilter=m;sel=null;
+  muscles.forEach(x=>{x.classList.remove("p","s");x.classList.toggle("hov",x.dataset.m===m);});
+  const n=EX.filter(e=>e[2].includes(m)||e[3].includes(m)).length;
+  info.innerHTML=`<h2>${NAMES[m]}</h2><div class="hint">${n} of your exercises hit this muscle. They're listed ${matchMedia("(max-width:760px)").matches?"below":"on the left"}.</div>`;
+  render();push3D();
+}
+function idle(){info.innerHTML=`<h2>Pick an exercise</h2><div class="hint">Tap an exercise to light up the muscles it works (red = primary, amber = secondary). Tap a muscle on the body to list every exercise that hits it.</div>`;}
+muscles.forEach(m=>m.addEventListener("click",()=>filterMuscle(m.dataset.m)));
+idle();render();
+</script>
+<script type="module">
+// Model mesh name -> muscle key used by the exercise list.
+const GROUPS={
+ neck:["sternocleidomastoid","splenius-capitis","splenius-cervicis","scalenus-anterior","scalenus-medius","scalenus-posterior","semispinalis"],
+ traps:["trapezius","levator-scapulae"],
+ "upper-back":["rhomboid-major","rhomboid-minor"],
+ "rotator-cuff":["supraspinatus","infraspinatus","teres-minor","subscapularis"],
+ serratus:["serratus-anterior"],
+ biceps:["biceps-brachii","brachialis","coracobrachialis"],
+ triceps:["triceps-brachii","anconeus"],
+ brachioradialis:["brachioradialis"],
+ "forearm-flexors":["pronator-teres","flexor-carpi-radialis","palmaris-longus","flexor-carpi-ulnaris","flexor-digitorum-superficialis","flexor-digitorum-profundus","flexor-pollicis-longus","pronator-quadratus"],
+ "forearm-extensors":["supinator","extensor-carpi-radialis-longus","extensor-carpi-radialis-brevis","extensor-digitorum","extensor-digiti-minimi","extensor-carpi-ulnaris","abductor-pollicis-longus","extensor-pollicis-brevis","extensor-pollicis-longus","extensor-indicis"],
+ abs:["rectus-abdominis","pyramidalis"],
+ obliques:["external-oblique","internal-oblique"],
+ lats:["latissimus-dorsi","teres-major"],
+ "lower-back":["iliocostalis","longissimus","spinalis","multifidus","quadratus-lumborum"],
+ glutes:["gluteus-maximus"],
+ "glute-med":["gluteus-medius","gluteus-minimus"],
+ "hip-flexors":["iliacus","psoas-major","sartorius","tensor-fasciae-latae"],
+ adductors:["pectineus","adductor-longus","adductor-brevis","adductor-magnus","adductor-minimus","gracilis"],
+ quads:["rectus-femoris","vastus-lateralis","vastus-medialis","vastus-intermedius"],
+ hamstrings:["biceps-femoris","semitendinosus","semimembranosus"],
+ calves:["gastrocnemius","soleus","plantaris","fibularis-longus","fibularis-brevis"],
+ tibialis:["tibialis-anterior","extensor-digitorum-longus","extensor-hallucis-longus"]
+};
+const KEY={};for(const[k,list]of Object.entries(GROUPS))list.forEach(n=>KEY[n]=k);
+
+let THREE,meshes=[],state={p:[],s:[],hov:null},ready=null;
+window.mm3d={show(){return ready||(ready=init());},update(st){state=st;}};
+if(window.want3d)mm3d.show().then(()=>window.push3D&&push3D());
+
+// Split one mesh into parts by triangle, so a single model muscle can map to several keys.
+function split(mesh,classify){
+  const g=mesh.geometry,pos=g.attributes.position,idx=g.index.array,parts={};
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i],b=idx[i+1],c=idx[i+2];
+    const x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,y=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+    (parts[classify(x,y,z)]??=[]).push(a,b,c);
+  }
+  return Object.entries(parts).map(([k,arr])=>{
+    const ng=new THREE.BufferGeometry();
+    for(const n in g.attributes)ng.setAttribute(n,g.attributes[n]);
+    ng.setIndex(arr);
+    const m=new THREE.Mesh(ng);m.userData.key=k;m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);
+    return m;
+  });
+}
+function boxOf(mesh){mesh.geometry.computeBoundingBox();return mesh.geometry.boundingBox;}
+
+async function init(){
+  THREE=await import("three");
+  const [{GLTFLoader},{OrbitControls},{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all([
+    import("three/addons/loaders/GLTFLoader.js"),import("three/addons/controls/OrbitControls.js"),
+    import("three/addons/postprocessing/EffectComposer.js"),import("three/addons/postprocessing/RenderPass.js"),
+    import("three/addons/postprocessing/UnrealBloomPass.js"),import("three/addons/postprocessing/OutputPass.js")]);
+  const box=document.getElementById("three"),msg=document.getElementById("msg3d");
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  box.prepend(renderer.domElement);
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x0d1014);
+  const camera=new THREE.PerspectiveCamera(32,1,0.01,100);
+  scene.add(new THREE.HemisphereLight(0xffe8e0,0x301818,2.0));
+  const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(2,4,3);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x88aaff,1.4);rim.position.set(-3,2,-3);scene.add(rim);
+
+  let gltf;
+  try{gltf=await new GLTFLoader().loadAsync("models/muscles.glb");}
+  catch(e){msg.textContent="Couldn't load the 3D model. Open this page from the Tailscale link, not as a downloaded file.";throw e;}
+  msg.remove();
+  const root=new THREE.Group();scene.add(root);
+  const src=[];gltf.scene.traverse(o=>{if(o.isMesh)src.push(o);});
+  src.forEach(o=>{
+    o.updateWorldMatrix(true,false);
+    let parts;
+    if(o.name==="deltoid"){
+      // Front/side/rear heads by angle around each shoulder (model faces +z).
+      const b=boxOf(o),cx=Math.max(Math.abs(b.min.x),Math.abs(b.max.x))*0.82,cz=(b.min.z+b.max.z)/2;
+      parts=split(o,(x,y,z)=>{const a=Math.atan2(z-cz,Math.abs(x)-cx)*180/Math.PI;return a>40?"front-delts":a<-40?"rear-delts":"side-delts";});
+    }else if(o.name==="external-oblique"){
+      // Its front aponeurosis covers the rectus; that middle strip reads as abs.
+      const r=src.find(m=>m.name==="rectus-abdominis"),rx=r?Math.max(Math.abs(boxOf(r).min.x),Math.abs(boxOf(r).max.x)):0;
+      parts=split(o,x=>Math.abs(x)<rx?"abs":"obliques");
+    }else if(o.name==="pectoralis-major"){
+      const b=boxOf(o),cut=b.max.y-(b.max.y-b.min.y)*0.35;
+      parts=split(o,(x,y)=>y>cut?"upper-chest":"chest");
+    }else{o.userData.key=KEY[o.name]||null;parts=[o];}
+    parts.forEach(m=>{
+      if(m!==o)m.applyMatrix4(o.parent.matrixWorld);else m.applyMatrix4(o.parent.matrixWorld.clone());
+      m.material=new THREE.MeshStandardMaterial({color:0xa8504a,roughness:.55,metalness:.05,emissive:0x000000});
+      m.userData.name=o.name;root.add(m);meshes.push(m);
+    });
+  });
+
+  const bb=new THREE.Box3().setFromObject(root),c=bb.getCenter(new THREE.Vector3()),size=bb.getSize(new THREE.Vector3());
+  const controls=new OrbitControls(camera,renderer.domElement);
+  controls.target.copy(c);controls.enableDamping=true;controls.minDistance=size.y*.25;controls.maxDistance=size.y*4;
+  camera.position.set(c.x,c.y,c.z+size.y*1.9);controls.update();
+
+  const composer=new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.55,.4,.9);composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  function resize(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(box);resize();
+
+  // Tap (not drag) on a muscle filters the list by it.
+  const ray=new THREE.Raycaster(),pt=new THREE.Vector2();let down=null;
+  renderer.domElement.addEventListener("pointerdown",e=>down=[e.clientX,e.clientY]);
+  renderer.domElement.addEventListener("pointerup",e=>{
+    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+    const r=renderer.domElement.getBoundingClientRect();
+    pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pt,camera);
+    const hit=ray.intersectObjects(meshes,false).find(h=>h.object.userData.key);
+    if(hit)window.filterMuscle(hit.object.userData.key);
+  });
+
+  const base=new THREE.Color(0xa8504a),P=new THREE.Color(0xff3b2f),S=new THREE.Color(0xffb23d),H=new THREE.Color(0x4da3ff),dim=new THREE.Color(0x6a3632);
+  const clock=new THREE.Clock();
+  renderer.setAnimationLoop(()=>{
+    const t=clock.getElapsedTime(),pulse=.75+.35*Math.sin(t*3.5),any=state.p.length||state.hov;
+    for(const m of meshes){
+      const k=m.userData.key,mat=m.material;
+      if(k&&state.p.includes(k)){mat.color.copy(P);mat.emissive.copy(P);mat.emissiveIntensity=pulse;}
+      else if(k&&state.s.includes(k)){mat.color.copy(S);mat.emissive.copy(S);mat.emissiveIntensity=.18;}
+      else if(k&&k===state.hov){mat.color.copy(H);mat.emissive.copy(H);mat.emissiveIntensity=.5;}
+      else{mat.color.copy(any?dim:base);mat.emissiveIntensity=0;}
+    }
+    controls.update();composer.render();
+  });
+}
+</script>
+</body>
+</html>
