@@ -415,10 +415,20 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 
 /* ---------- storage: IndexedDB on this device + the person's Gym Log account (Supabase) ---------- */
 const IN_APP=location.hostname==="gymlog.local";
+/* Asking the Android app to do something. App 2.5+ takes messages that Android only delivers from this
+   page (GymLogMsg); older apps have the GymLogApp bridge. Answers come back as promises. */
+const APPMSG=IN_APP&&window.GymLogMsg?window.GymLogMsg:null;let appSeq=0;const appWait=new Map();
+if(APPMSG)APPMSG.onmessage=e=>{try{const m=JSON.parse(e.data);appWait.get(m.id)?.(m.result);appWait.delete(m.id);}catch(x){}};
+const appCan=cmd=>IN_APP&&!!(APPMSG||typeof window.GymLogApp?.[cmd]==="function");
+function app(cmd,...args){
+  if(APPMSG)return new Promise(res=>{const id=++appSeq;appWait.set(id,res);APPMSG.postMessage(JSON.stringify({id,cmd,args}));setTimeout(()=>{if(appWait.delete(id))res(null);},60000);});
+  const f=window.GymLogApp?.[cmd];return Promise.resolve(typeof f==="function"?f.apply(window.GymLogApp,args):null);
+}
 const SB_URL="https://lrilosjwdlufgmqlsxlt.supabase.co",SB_KEY="sb_publishable_Kq7fhGfXSRpnYqF33LBxVA_ffuswP5N";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const CONSENT_V="2026-12-v3"; // version of terms.html; changing it asks everyone to agree again
 let UID=null,ME=null; // signed-in person's id and profile row
+let leaving=false;    // signing out or deleting: this page cleans up, then reloads itself
 /* App version and error reports. The Android app tells the page its version through the bridge;
    2.0 had no versionCode() yet, so an app without it but with openAuth() is 2.0 (code 2). */
 const SITE="https://codershibay.github.io/gymlog/";
@@ -450,7 +460,7 @@ const idb={
 const SKEY=()=>"state:"+UID;
 let S;
 const syncEl=document.getElementById("sync");
-function setSync(cls,txt){syncEl.className="sync "+cls;syncEl.querySelector("span").textContent=txt;}
+function setSync(cls,txt){syncEl.className="sync "+cls;syncEl.querySelector("span").textContent=txt;if(cls==="ok")publishSoon();}
 /* Sync: every workout and exercise carries its own change time (u), and deletions leave a
    tombstone, so this device and the account merge record by record instead of overwriting
    each other. The database applies the same rule: it ignores a write older than what it holds. */
@@ -458,20 +468,80 @@ let lastRev=0;
 const now=()=>{const t=Date.now();lastRev=t>lastRev?t:lastRev+1;return lastRev;};
 // Highest change time already in a state, so new edits always come after it even if the clock went back.
 const maxRev=st=>Math.max(0,...(st.sessions||[]).map(x=>x.u||0),...Object.values(st.exercises||{}).map(x=>x.u||0),...(st.bw||[]).map(x=>x.u||0),
-  ...Object.values(st.deleted||{}).flatMap(d=>Object.values(d||{})),st.daysU||0,st.settingsU||0);
+  ...Object.values(st.deleted||{}).flatMap(d=>Object.values(d||{})),st.daysU||0,st.settingsU||0,
+  ...["keyU","dayU","dayDel"].flatMap(k=>Object.values(st.settings?.[k]||{})).filter(Number.isFinite));
 function mergeState(a,b){
   if(!b||!b.exercises)return a;if(!a||!a.exercises)return b;
   const del={sessions:{},exercises:{},bw:{}};
   for(const st of[a,b])for(const k of["sessions","exercises","bw"])for(const[id,t]of Object.entries(st.deleted?.[k]||{}))del[k][id]=Math.max(del[k][id]||0,t);
   const su=x=>x.u||x.end||x.start||0;
-  const sm=new Map();for(const x of[...a.sessions,...b.sessions]){const o=sm.get(x.id);if(!o||su(x)>su(o))sm.set(x.id,x);}
+  const sm=new Map();for(const x of[...a.sessions,...b.sessions]){const o=sm.get(x.id);if(!o||su(x)>su(o)||(su(x)===su(o)&&canon(x)>canon(o)))sm.set(x.id,x);}
   const exs={};for(const x of[...Object.values(a.exercises),...Object.values(b.exercises)]){const o=exs[x.id];if(!o||(x.u||0)>(o.u||0))exs[x.id]=x;}
   for(const id in exs)if((del.exercises[id]||0)>=(exs[id].u||0)&&del.exercises[id])delete exs[id];
   const bm=new Map();for(const x of[...(a.bw||[]),...(b.bw||[])]){const o=bm.get(x.id);if(!o||(x.u||0)>(o.u||0))bm.set(x.id,x);}
-  const dA=(b.daysU||0)>(a.daysU||0)?b:a,sA=(b.settingsU||0)>(a.settingsU||0)?b:a;
-  return {v:2,exercises:exs,days:dA.days,daysU:dA.daysU||0,settings:sA.settings,settingsU:sA.settingsU||0,deleted:del,
+  const ds=mergeDS(a,b);
+  return seen(clean({v:2,exercises:exs,days:ds.days,daysU:ds.daysU,settings:ds.settings,settingsU:ds.settingsU,deleted:del,
     sessions:[...sm.values()].filter(x=>!(del.sessions[x.id]&&del.sessions[x.id]>=su(x))),
-    bw:[...bm.values()].filter(x=>!(del.bw[x.id]&&del.bw[x.id]>=(x.u||0))),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
+    bw:[...bm.values()].filter(x=>!(del.bw[x.id]&&del.bw[x.id]>=(x.u||0))),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)}));
+}
+// Seeing a state moves this device's clock past every change time in it, so the next edit is always newer.
+function seen(st){lastRev=Math.max(lastRev,maxRev(st));return st;}
+/* Days and settings merge item by item, so two devices never undo each other's changes:
+   each day's exercise list has its own change time (settings.dayU) and removed days leave a tombstone
+   (settings.dayDel); each setting, day name and week goal has its own change time (settings.keyU).
+   A side that never saved (u < 0, a fresh device) brings nothing. */
+const sortObj=o=>Object.fromEntries(Object.keys(o).sort().map(k=>[k,o[k]]));
+function mergeDS(a,b){
+  const A=a.days,B=b.days,sa=a.settings||{},sb_=b.settings||{};
+  const own=x=>({days:x.days,settings:x.settings||{},daysU:x.daysU??0,settingsU:x.settingsU??0});
+  if(!B||(b.daysU??0)<0&&(b.settingsU??0)<0)return own(a);
+  if(!A||(a.daysU??0)<0&&(a.settingsU??0)<0)return own(b);
+  const mx=(x,y)=>{const o={...(x||{})};for(const[k,v]of Object.entries(y||{}))o[k]=Math.max(o[k]??-Infinity,v);return sortObj(o);};
+  // A plan saved before item times existed gives every one of its items the whole plan's time, and keeps it.
+  const legacyDays=(x,st)=>x.dayU&&Object.keys(x.dayU).length?x.dayU:Object.fromEntries(Object.keys(st.days||{}).map(id=>[id,Math.max(st.daysU||0,0)]));
+  const legacyKeys=(x,st)=>{if(x.keyU&&Object.keys(x.keyU).length)return x.keyU;const t=Math.max(st.settingsU||0,0),o={};
+    for(const k of Object.keys(x))if(!["keyU","dayU","dayDel","dayNames","goals"].includes(k))o[k]=t;
+    for(const id of Object.keys(x.dayNames||{}))o["name:"+id]=t;for(const w of Object.keys(x.goals||{}))o["goal:"+w]=t;return o;};
+  const dUA=legacyDays(sa,a),dUB=legacyDays(sb_,b),kUA=legacyKeys(sa,a),kUB=legacyKeys(sb_,b);
+  const dayDel=mx(sa.dayDel,sb_.dayDel),dayU=mx(dUA,dUB);
+  // An item without its own time is older than any recorded change. Equal times: the same choice on every device.
+  const tA=id=>dUA[id]??0,tB=id=>dUB[id]??0,later=(ty,tx,y,x)=>ty>tx||(ty===tx&&canon(y)>canon(x));
+  const days={};
+  for(const id of [...new Set([...Object.keys(A),...Object.keys(B)])].sort()){
+    const inA=id in A,inB=id in B,t=Math.max(inA?tA(id):-Infinity,inB?tB(id):-Infinity);
+    if((dayDel[id]??-Infinity)>=t)continue;
+    days[id]=[...(inA&&inB?(later(tB(id),tA(id),B[id],A[id])?B[id]:A[id]):inA?A[id]:B[id])];
+  }
+  const kA=k=>kUA[k]??0,kB=k=>kUB[k]??0;
+  const pick=(x,y,ha,hb,k)=>!hb?x:!ha?y:later(kB(k),kA(k),y,x)?y:x;
+  const settings={};
+  for(const k of new Set([...Object.keys(sa),...Object.keys(sb_)])){
+    if(["keyU","dayU","dayDel","dayNames","goals"].includes(k))continue;
+    settings[k]=pick(sa[k],sb_[k],k in sa,k in sb_,k);
+  }
+  for(const[f,pre]of[["dayNames","name:"],["goals","goal:"]]){
+    const x=sa[f]||{},y=sb_[f]||{},o={};
+    for(const id of new Set([...Object.keys(x),...Object.keys(y)]))o[id]=pick(x[id],y[id],id in x,id in y,pre+id);
+    settings[f]=sortObj(o);
+  }
+  Object.assign(settings,{keyU:mx(kUA,kUB),dayU,dayDel});
+  return{days,settings:sortObj(settings),daysU:Math.max(a.daysU||0,b.daysU||0),settingsU:Math.max(a.settingsU||0,b.settingsU||0)};
+}
+// Order-free comparison (the database stores JSON keys in its own order).
+const canon=v=>Array.isArray(v)?`[${v.map(canon).join(",")}]`:v&&typeof v==="object"?`{${Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")}}`:JSON.stringify(v);
+// Keep only well-formed values (backups and other devices are not trusted to be).
+function clean(st){
+  const okDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+  st.bw=(st.bw||[]).filter(x=>x&&okDate(x.date)&&typeof x.id==="string"&&Number.isFinite(+x.kg)&&+x.kg>=20&&+x.kg<=400).map(x=>({...x,kg:+x.kg}));
+  const d={};for(const[id,l]of Object.entries(st.days||{}))if(/^[A-Za-z0-9_-]{1,40}$/.test(id))d[id]=Array.isArray(l)?l.filter(v=>typeof v==="string"):[];
+  st.days=d;
+  const se=st.settings=st.settings&&typeof st.settings==="object"?st.settings:{};
+  const g={};for(const[k,v]of Object.entries(se.goals||{}))if(okDate(k)&&Number.isInteger(+v)&&+v>=1&&+v<=14)g[k]=+v;se.goals=g;
+  const n={};for(const[k,v]of Object.entries(se.dayNames||{}))if(typeof v==="string")n[k]=v.slice(0,24);se.dayNames=n;
+  if(!Array.isArray(se.dayOrder))delete se.dayOrder;else se.dayOrder=se.dayOrder.filter(v=>typeof v==="string");
+  if("weekSummary" in se)se.weekSummary=se.weekSummary!==false;
+  for(const k of["keyU","dayU","dayDel"]){const o={};for(const[i,t]of Object.entries(se[k]||{}))if(Number.isFinite(+t))o[i]=+t;se[k]=o;}
+  return st;
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const su=x=>x.u||x.end||x.start||0;
@@ -518,8 +588,12 @@ function changes(){
     for(const[id,t]of Object.entries(S.deleted.bw||{}))if((R.deleted.bw?.[id]??-1)<t&&!(rb.get(id)>t))pick(bm,{user_id:UID,id,date:today(),kg:null,u:t,deleted:true});
   }
   const c={sessions:[...sm.values()],exercises:[...em.values()],bw:[...bm.values()],state:null};
-  if((S.daysU??0)>R.daysU||(S.settingsU??0)>R.settingsU)
-    c.state={user_id:UID,days:S.days,days_u:Math.max(S.daysU||0,0),settings:S.settings||{},settings_u:Math.max(S.settingsU||0,0)};
+  // Plan and settings: send the item-by-item merge of this device and the account whenever it holds
+  // something the account doesn't, so another device's changes are never sent back over.
+  if((S.daysU??0)>=0||(S.settingsU??0)>=0){const m=mergeDS(S,R);
+    if(R.days==null||canon(m.days)!==canon(R.days)||canon(m.settings)!==canon(R.settings||{}))
+      {c.state={user_id:UID,days:m.days,days_u:Math.max(m.daysU,R.daysU+1,0),settings:m.settings,settings_u:Math.max(m.settingsU,R.settingsU+1,0)};
+       c.expect={days_u:R.daysU,settings_u:R.settingsU};}}
   return c;
 }
 const nChanges=c=>c?c.sessions.length+c.exercises.length+c.bw.length+(c.state?1:0):0;
@@ -528,9 +602,19 @@ async function upload(c){
   if(c.exercises.length)q(await sb.from("user_exercises").upsert(c.exercises));
   if(c.sessions.length)q(await sb.from("sessions").upsert(c.sessions));
   if(c.bw.length)q(await sb.from("bodyweights").upsert(c.bw));
-  if(c.state)q(await sb.from("user_state").upsert(c.state));
+  if(c.state){
+    // Only replaces the plan the account had when we looked (its change times are unchanged); if another
+    // device saved in between, nothing is written and the next round merges again with what it saved.
+    const{days_u:ed,settings_u:es}=c.expect;
+    const r=ed<0&&es<0?await sb.from("user_state").insert(c.state).select("user_id")
+      :await sb.from("user_state").update({days:c.state.days,days_u:c.state.days_u,settings:c.state.settings,settings_u:c.state.settings_u})
+          .eq("user_id",UID).eq("days_u",ed).eq("settings_u",es).select("user_id");
+    if(r.error&&r.error.code!=="23505")throw r.error;
+    if(r.error||!r.data?.length)return false; // someone else saved first
+  }
+  return true;
 }
-let pushTimer=null,localRev=0,syncing=false,pending=false;
+let pushTimer=null,pullTimer=null,localRev=0,syncing=false,pending=false;
 const HERE=IN_APP?"saved on phone":"saved here";
 let saveWarned=false;
 function store(){
@@ -549,35 +633,47 @@ async function push(){
   pending=false;const rev=localRev;
   try{
     R=await fetchRemote(); // compare with the account as it is now, not an older copy
-    const c=changes();if(nChanges(c)){await upload(c);R=await fetchRemote();}
+    // A clash with another device's save: fetch what it saved, merge, and try again (a few times).
+    for(let i=0;i<4;i++){const c=changes();if(!nChanges(c))break;const ok=await upload(c);R=await fetchRemote();if(ok)break;}
     if(rev===localRev)adopt(mergeState(S,R));
     setSync("ok","synced");
-    publishBoard();
   }catch(e){console.warn(e);setSync("wait",HERE);reportError("sync",e,"push");}
 }
 /* Friends board: this person's own board row (weekly numbers) and feed rows (finished workouts of the last
    30 days with their PRs). Only sent when something changed. Everyone reads them via get_board / get_feed. */
-let boardSent=null;
-async function publishBoard(){
+let boardSent=null,boardChain=Promise.resolve(),boardTimer=null;
+// One publication at a time on this device; each one reads the state as it is when it runs.
+function publishBoard(){boardChain=boardChain.then(publishNow,publishNow);return boardChain;}
+function publishSoon(){clearTimeout(boardTimer);boardTimer=setTimeout(publishBoard,1500);}
+async function publishNow(){
+  if(!UID||leaving)return;
   try{
-    const A=ymd(weekStart(new Date())),cutoff=ymd(addDays(new Date(),-30)),t=weekTally();
-    const done=S.sessions.filter(s=>s.end&&workedOut(s)&&s.date>=cutoff&&/^[A-Za-z0-9_-]{1,40}$/.test(s.id));
+    const A=ymd(weekStart(new Date())),cutoff=ymd(addDays(new Date(),-30)),t=weekTally(),idOk=id=>/^[A-Za-z0-9_-]{1,40}$/.test(id);
+    const done=S.sessions.filter(s=>s.end&&workedOut(s)&&s.date>=cutoff&&idOk(s.id)).sort((x,y)=>y.end-x.end).slice(0,200);
     const last=S.sessions.filter(workedOut).map(s=>s.date).sort().at(-1)||null;
-    const row={user_id:UID,week_start:A,workouts:Math.min(50,t[A]||0),goal:goalFor(A),streak:Math.min(600,streak()),last_workout:last};
-    const feed=done.map(s=>({user_id:UID,id:s.id,at:new Date(s.end).toISOString(),day_name:dayName(s.day).slice(0,24),
+    // rev: the newest change this device knows; the database keeps the row with the higher rev.
+    const row={user_id:UID,week_start:A,workouts:Math.min(50,t[A]||0),goal:goalFor(A),streak:Math.min(600,streak()),last_workout:last,rev:maxRev(S)};
+    const feed=done.map(s=>({user_id:UID,id:s.id,at:new Date(s.end).toISOString(),day_name:dayName(s.day).slice(0,24),rev:su(s),
       exercises:Math.min(100,s.entries.filter(e=>entryDone(e)).length),
-      prs:prsIn(s).slice(0,10).map(r=>`${ex(r.exId)?.name||"Exercise"} ${r.now}`.slice(0,120))}));
+      prs:prsIn(s).slice(0,8).map(r=>`${ex(r.exId)?.name||"Exercise"} ${r.now}`.slice(0,60))}));
     const key=JSON.stringify([row,feed]);if(key===boardSent)return;
-    let r=await sb.from("board").upsert({...row,updated_at:new Date().toISOString()});if(r.error)throw r.error;
-    if(feed.length){r=await sb.from("feed").upsert(feed);if(r.error)throw r.error;}
-    const{data:mine,error}=await sb.from("feed").select("id").eq("user_id",UID);if(error)throw error;
-    const keep=new Set(feed.map(f=>f.id)),gone=(mine||[]).map(x=>x.id).filter(id=>!keep.has(id));
-    if(gone.length){r=await sb.from("feed").delete().eq("user_id",UID).in("id",gone);if(r.error)throw r.error;}
+    const q=r=>{if(r.error)throw r.error;};
+    // Withdrawn entries stay as marked rows with their change time, so an out-of-date device can neither
+    // bring one back nor remove a newer one (the database keeps the higher rev). Withdrawn: workouts deleted
+    // on this account, and workouts this device knows that no longer count (unticked, unfinished, moved back).
+    const live=new Set(done.map(s=>s.id)),recent=Date.now()-31*864e5,stub={day_name:"",exercises:0,prs:[],deleted:true};
+    const withdrawn=[
+      ...Object.entries(S.deleted.sessions||{}).filter(([id,tm])=>idOk(id)&&tm>recent).map(([id,tm])=>({...stub,user_id:UID,id,rev:tm,at:new Date(tm).toISOString()})),
+      ...S.sessions.filter(s=>idOk(s.id)&&!live.has(s.id)&&su(s)>recent).map(s=>({...stub,user_id:UID,id:s.id,rev:su(s),at:new Date(su(s)).toISOString()}))];
+    q(await sb.from("feed").delete().eq("user_id",UID).lt("at",new Date(Date.now()-35*864e5).toISOString()));
+    q(await sb.from("board").upsert({...row,updated_at:new Date().toISOString()}));
+    const all=[...feed.map(f=>({...f,deleted:false})),...withdrawn];
+    for(let i=0;i<all.length;i+=100)q(await sb.from("feed").upsert(all.slice(i,i+100)));
     boardSent=key;
   }catch(e){reportError("board",e,"publish");}
 }
 async function pull(){
-  if(syncing||document.hidden)return;
+  if(syncing||document.hidden||leaving)return;
   // Don't swap the page under someone's fingers; try again on the next tick.
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
   if(pending)return;
@@ -605,7 +701,7 @@ async function syncNow(){
   setSync("wait busy","syncing…");
   try{
     R=await fetchRemote();adopt(mergeState(S,R));
-    const c=changes();if(nChanges(c)){await upload(c);R=await fetchRemote();adopt(mergeState(S,R));}
+    for(let i=0;i<4;i++){const c=changes();if(!nChanges(c))break;const ok=await upload(c);R=await fetchRemote();adopt(mergeState(S,R));if(ok)break;}
     setSync("ok",`synced ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`);
   }catch(e){
     console.warn(e);setSync("wait",HERE);reportError("sync",e,"sync button");
@@ -619,11 +715,11 @@ async function load(){
   try{local=await idb.get(SKEY());}catch(e){}
   try{R=await fetchRemote();}catch(e){console.warn(e);reportError("sync",e,"first load");}
   if(local){local.deleted??={sessions:{},exercises:{}};local.deleted.bw??={};local.bw??=[];local.daysU??=0;local.settingsU??=0;}
-  S=R?mergeState(local||seedState(),R):(local||seedState());
+  S=clean(R?mergeState(local||seedState(),R):(local||seedState()));
   lastRev=Math.max(lastRev,maxRev(S));
   await store();
   if(R&&!nChanges(changes()))setSync("ok","synced");else push();
-  setInterval(pull,15000);
+  pullTimer=setInterval(pull,15000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull();});
   addEventListener("focus",pull);
 }
@@ -672,9 +768,13 @@ function newEntry(exId,session){
    and a removed day's workouts keep their name. */
 const dayIds=()=>{const o=(S.settings?.dayOrder||[]).filter(id=>S.days[id]);return[...o,...Object.keys(S.days).filter(id=>!o.includes(id))];};
 const dayName=id=>S.settings?.dayNames?.[id]||`Day ${id}`;
-function setDayMeta(fn){S.settings={...(S.settings||{})};S.settings.dayNames={...(S.settings.dayNames||{})};fn(S.settings);S.settingsU=now();}
+// Every plan or settings change records which item changed and when (see mergeDS).
+function markDays(...ids){const t=now();S.daysU=t;S.settingsU=t;S.settings={...(S.settings||{})};S.settings.dayU={...(S.settings.dayU||{})};ids.forEach(id=>S.settings.dayU[id]=t);}
+function setKey(k,v,field){const t=now();S.settings={...(S.settings||{})};S.settings.keyU={...(S.settings.keyU||{}),[field?`${field==="dayNames"?"name":"goal"}:${k}`:k]:t};
+  if(field)S.settings[field]={...(S.settings[field]||{}),[k]:v};else S.settings[k]=v;S.settingsU=t;}
 let curDay="A",cur=null,selEx=null,reviewId=null,weekOff=0,period="week",metric="str",progEx=null,workDate=today();
 function openDay(d,date=workDate){
+  if(!S.days[d]&&!S.sessions.some(s=>s.date===date&&s.day===d))d=dayIds()[0];
   curDay=d;workDate=date;
   cur=S.sessions.find(s=>s.date===date&&s.day===d)||null;
   if(!cur){cur={id:"s"+Date.now(),date,day:d,start:Date.now(),end:null,rating:null,review:"",entries:[]};cur.entries=(S.days[d]||[]).filter(ex).map(id=>newEntry(id,cur));cur._draft=true;}
@@ -874,13 +974,13 @@ let stopwatch=null;
 exListEl.addEventListener("click",e=>{
   const card=e.target.closest(".ex");if(!card)return;const i=+card.dataset.i,en=cur.entries[i],act=e.target.closest("[data-act]")?.dataset.act;
   if(act==="sel"&&!e.target.closest("button")){selEx=selEx===i?null:i;renderWork();return;}
-  if(act==="link"){const x=ex(en.exId),u=safeUrl(x.link);if(u){window.GymLogApp?GymLogApp.openUrl(u):window.open(u,"_blank","noopener");}else setLink(x);return;}
+  if(act==="link"){const x=ex(en.exId),u=safeUrl(x.link);if(u){IN_APP?app("openUrl",u):window.open(u,"_blank","noopener");}else setLink(x);return;}
   if(act==="tick"){en.doneAt=en.doneAt?null:now();if(selEx===i)selEx=null;touch();renderWork();return;}
   if(act==="rm"){
     if(!confirm(`Remove ${ex(en.exId).name} from ${dayName(cur.day)}?`))return;
     // Removing from the workout also takes it out of that day's plan (the A/B/C marks in Exercises).
     cur.entries.splice(i,1);selEx=null;
-    const list=S.days[cur.day]||[],k=list.indexOf(en.exId);if(k>=0){list.splice(k,1);S.daysU=now();}
+    const list=S.days[cur.day]||[],k=list.indexOf(en.exId);if(k>=0){list.splice(k,1);markDays(cur.day);}
     touch();renderWork();renderExercises();return;}
   // Effort 1-10 (10 = couldn't do another rep); tapping the chosen number again clears it.
   if(act==="effort"){const n=+e.target.closest("[data-n]").dataset.n;en.effort=int(en.effort)===n?null:n;touch();renderWork();return;}
@@ -927,7 +1027,8 @@ document.getElementById("pickAdd").onclick=()=>{
   const ids=[...pickList.querySelectorAll("input:checked")].map(i=>i.value);if(!ids.length)return;
   ids.forEach(id=>cur.entries.push(newEntry(id,cur)));
   // Adding while on a day also puts the exercise in that day's plan.
-  ids.forEach(id=>{if(!S.days[curDay].includes(id))S.days[curDay].push(id);});S.daysU=now();
+  // A workout of a day that was removed since can still gain exercises; only a current day's plan changes.
+  if(S.days[curDay]){ids.forEach(id=>{if(!S.days[curDay].includes(id))S.days[curDay].push(id);});markDays(curDay);}
   picker.classList.remove("open");touch();renderWork();renderExercises();
 };
 
@@ -943,13 +1044,15 @@ function prsIn(s){
    The goal is kept per week it was set (settings.goals = {weekStart: n}), so changing it never rewrites past weeks. */
 let summaryWeek=null; // week start (yyyy-mm-dd) shown as a summary in the Review column, or null
 const GOALS_WK=[2,3,4,5,6];
-function setSetting(k,v){S.settings={...(S.settings||{}),[k]:v};S.settingsU=now();save();}
+function setSetting(k,v){setKey(k,v);save();}
 function goalFor(A){const g=S.settings?.goals||{},k=Object.keys(g).filter(x=>x<=A).sort().at(-1);return k?g[k]:3;}
 const workedOut=s=>s.entries.some(e=>entryDone(e));
 function weekTally(){const t={};S.sessions.forEach(s=>{if(workedOut(s)){const A=ymd(weekStart(parse(s.date)));t[A]=(t[A]||0)+1;}});return t;}
-// Weeks in a row the goal was hit, counting this week only once it is hit (an unfinished week never breaks it).
-function streak(){const t=weekTally(),a=weekStart(new Date());let n=(t[ymd(a)]||0)>=goalFor(ymd(a))?1:0;
-  for(let i=1;i<520;i++){const A=ymd(addDays(a,-7*i));if((t[A]||0)>=goalFor(A))n++;else break;}return n;}
+// Weeks in a row the goal was hit, up to week A (default: this week). The current, unfinished week only
+// counts once it is hit and never breaks the streak; a finished week must be hit.
+function streak(A){const t=weekTally(),cw=ymd(weekStart(new Date()));A=A||cw;let a=parse(A),n=0;
+  if(A===cw){if((t[A]||0)>=goalFor(A))n++;a=addDays(a,-7);}
+  for(let i=0;i<520;i++){const k=ymd(addDays(a,-7*i));if((t[k]||0)>=goalFor(k))n++;else break;}return n;}
 function weekStats(A){
   const a=parse(A),B=ymd(addDays(a,6)),ss=S.sessions.filter(s=>s.date>=A&&s.date<=B&&workedOut(s));
   const c={};ss.forEach(s=>hitsOf(s).forEach(k=>c[k]=(c[k]||0)+1));
@@ -960,29 +1063,29 @@ const rangeText=(A,B)=>`${parse(A).toLocaleDateString(undefined,{day:"numeric",m
 function summaryLine(w,st){return `${w.n} workout${w.n===1?"":"s"}${w.prs?`, ${w.prs} PR${w.prs===1?"":"s"}`:""}${st?`, ${st}-week streak 🔥`:""}. Tap for your summary.`;}
 // The phone app shows "Your week" on Sunday at 8 pm from this text (app 2.4 and newer).
 function tellAppSummary(){
-  if(!window.GymLogApp?.setWeekSummary)return;
-  try{const a=weekStart(new Date()),st=streak(),weeks={};
-    for(const A of [ymd(addDays(a,-7)),ymd(a)])weeks[A]=summaryLine(weekStats(A),st);
-    GymLogApp.setWeekSummary(JSON.stringify({on:S.settings?.weekSummary!==false,weeks}));}catch(e){}
+  if(!appCan("setWeekSummary"))return;
+  try{const a=weekStart(new Date()),weeks={};
+    for(const A of [ymd(addDays(a,-7)),ymd(a)])weeks[A]=summaryLine(weekStats(A),streak(A));
+    app("setWeekSummary",JSON.stringify({uid:UID,on:S.settings?.weekSummary!==false,weeks}));}catch(e){}
 }
 function openSummary(A){summaryWeek=A;renderReview();showTab("c-review");}
 function renderSummary(el){
   const w=weekStats(summaryWeek),prev=weekStats(ymd(addDays(parse(summaryWeek),-7))),hit=w.n>=w.goal;
-  const isLast=summaryWeek===ymd(addDays(weekStart(new Date()),-7)),st=streak();
+  const st=streak(summaryWeek);
   const diff=(a,b,pct)=>{if(!b)return"";const d=pct?Math.round((a-b)/b*100):a-b;return `<span class="${d>=0?"up":"down"}">${d>0?"+":d<0?"−":"±"}${Math.abs(d)}${pct?"%":""} vs week before</span>`;};
   const most=Object.entries(w.c).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k])=>k),skipped=Object.keys(NAMES).filter(k=>!w.c[k]);
   const bw=[...(S.bw||[])].sort((x,y)=>x.date<y.date?-1:1),inW=bw.filter(x=>x.date>=w.A&&x.date<=w.B).at(-1),before=bw.filter(x=>x.date<w.A).at(-1);
   const bwd=inW&&before?Math.round((inW.kg-before.kg)*10)/10:null;
   el.innerHTML=`<button class="link" id="smBack">‹ Back to workout review</button>
     <h3 style="margin:10px 0 0;font-size:22px">Your week</h3><p class="muted" style="margin:2px 0 12px">${rangeText(w.A,w.B)}</p>
-    <div class="smhero ${hit?"hit":""}"><div><b>${w.n}</b><span>workout${w.n===1?"":"s"} · goal ${w.goal} ${hit?"✓":""}</span></div>
-      ${isLast||summaryWeek===ymd(weekStart(new Date()))?`<div class="st">${st?`🔥 ${st}-week streak<br><small>${hit?"kept going":"keep it going"}</small>`:`<small>${hit?"Goal hit":"Hit your goal to start a streak"}</small>`}</div>`:""}</div>
+    <div class="smhero ${hit?"hit":""}"><div><b>${w.n}</b><span>workout${w.n===1?"":"s"} · goal ${int(w.goal)} ${hit?"✓":""}</span></div>
+      <div class="st">${st?`🔥 ${st}-week streak<br><small>${hit?"kept going":"keep it going"}</small>`:`<small>${hit?"Goal hit":"Hit your goal to start a streak"}</small>`}</div></div>
     <div class="stats sm3"><div class="stat"><b>${w.sets}</b><span>sets</span>${diff(w.sets,prev.sets)}</div>
       <div class="stat"><b>${w.vol.toLocaleString()}</b><span>kg volume</span>${diff(w.vol,prev.vol,true)}</div>
       <div class="stat"><b>${w.prs}</b><span>PRs</span>${w.prs?"<span>🏆</span>":""}</div></div>
     ${most.length?`<label class="l">Trained most</label><div class="chips">${most.map(k=>`<span class="chip p">${NAMES[k]}</span>`).join("")}</div>`:""}
     ${w.n?`<label class="l">Skipped this week</label><div class="chips">${skipped.map(k=>`<span class="chip s">${NAMES[k]}</span>`).join("")||'<span class="muted">Nothing: every muscle got some work.</span>'}</div>`:""}
-    ${inW?`<label class="l">Bodyweight</label><div class="bw"><div><b>${inW.kg} kg</b><span>${bwd==null?fmt(inW.date):`${bwd>0?"+":bwd<0?"−":"±"}${Math.abs(bwd)} kg this week`}</span></div></div>`:""}
+    ${inW?`<label class="l">Bodyweight</label><div class="bw"><div><b>${esc(String(inW.kg))} kg</b><span>${bwd==null?fmt(inW.date):`${bwd>0?"+":bwd<0?"−":"±"}${Math.abs(bwd)} kg this week`}</span></div></div>`:""}
     <button class="btn main wide" id="smWeek" style="margin-top:16px">See this week</button>`;
   el.querySelector("#smBack").onclick=()=>{summaryWeek=null;renderReview();};
   el.querySelector("#smWeek").onclick=()=>{weekOff=Math.round((parse(w.A)-weekStart(new Date()))/(7*864e5));summaryWeek=null;renderReview();renderWeek();showTab("c-week");};
@@ -994,7 +1097,7 @@ function renderReview(){
   // On Sunday and Monday, last week's summary waits at the top of Review.
   const d=new Date().getDay(),A=ymd(addDays(weekStart(new Date()),-7));
   if((d===0||d===1)&&S.sessions.some(workedOut)){const w=weekStats(A);
-    el.insertAdjacentHTML("afterbegin",`<button class="smcard" data-summary="${A}"><b>Your week · ${rangeText(w.A,w.B)}</b><span>${w.n} workout${w.n===1?"":"s"} · goal ${w.goal}${w.n>=w.goal?" ✓":""} ›</span></button>`);}
+    el.insertAdjacentHTML("afterbegin",`<button class="smcard" data-summary="${A}"><b>Your week · ${rangeText(w.A,w.B)}</b><span>${w.n} workout${w.n===1?"":"s"} · goal ${int(w.goal)}${w.n>=w.goal?" ✓":""} ›</span></button>`);}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-summary]");if(b)openSummary(b.dataset.summary);});
 function renderReviewDay(){
@@ -1036,15 +1139,15 @@ function renderWeek(){
   vWeek.set(k=>c[k]>=2?{c:"#ff3b2f",e:.45}:c[k]===1?{c:"#ffa23d",e:.15}:null);
   const sets=ws.reduce((t,s)=>t+s.entries.reduce((u,e)=>u+doneLines(e).reduce((v,l)=>v+(num(l.sets)||1),0),0),0);
   const missed=Object.keys(NAMES).filter(k=>!c[k]).length;
-  const A=ymd(a),n=ws.filter(workedOut).length,g=goalFor(A),st=streak(),thisWk=weekOff===0;
-  document.getElementById("goalCard").innerHTML=`<div class="goal"><div class="top"><div><b>${st?`🔥 ${st}-week streak`:"No streak yet"}</b><small>Weeks in a row you hit your goal</small></div></div>
-    <div class="gprog"><span><b>${n} of ${g}</b> workouts</span><span class="dots" aria-hidden="true">${Array.from({length:Math.max(g,n)},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</span>
-      ${thisWk?`<button class="gpill" id="goalBtn" aria-expanded="false">${g}/wk ✎</button>`:`<span class="muted">goal ${g}${n>=g?" ✓":""}</span>`}</div>
+  const A=ymd(a),n=ws.filter(workedOut).length,g=goalFor(A),st=streak(A),thisWk=weekOff===0;
+  document.getElementById("goalCard").innerHTML=`<div class="goal"><div class="top"><div><b>${st?`🔥 ${st}-week streak`:"No streak yet"}</b><small>Weeks in a row you hit your goal${thisWk?"":", up to this week"}</small></div></div>
+    <div class="gprog"><span><b>${n} of ${int(g)}</b> workouts</span><span class="dots" aria-hidden="true">${Array.from({length:Math.max(g,n)},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</span>
+      ${thisWk?`<button class="gpill" id="goalBtn" aria-expanded="false">${int(g)}/wk ✎</button>`:`<span class="muted">goal ${int(g)}${n>=g?" ✓":""}</span>`}</div>
     <div class="chips" id="goalPick" hidden><span class="muted" style="align-self:center">Workouts a week:</span>${GOALS_WK.map(k=>`<button class="chip ${k===g?"on":""}" data-goal="${k}">${k}</button>`).join("")}</div>
     <button class="link" data-summary="${A}">${thisWk?"This week so far ›":"Week summary ›"}</button></div>`;
   const gb=document.getElementById("goalBtn");
   if(gb)gb.onclick=()=>{const pk=document.getElementById("goalPick");pk.hidden=!pk.hidden;gb.setAttribute("aria-expanded",String(!pk.hidden));};
-  document.getElementById("goalPick").onclick=e=>{const k=+e.target.dataset.goal;if(!k)return;setSetting("goals",{...(S.settings?.goals||{}),[A]:k});renderWeek();};
+  document.getElementById("goalPick").onclick=e=>{const k=+e.target.dataset.goal;if(!k)return;setKey(A,k,"goals");save();renderWeek();};
   tellAppSummary();
   document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${missed}</b><span>muscles not hit</span></div>`;
   document.getElementById("wkLog").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(a,i),k=ymd(d),list=ws.filter(s=>s.date===k);
@@ -1063,11 +1166,11 @@ const initialsOf=n=>(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]
 async function renderFriends(){
   const A=ymd(weekStart(new Date()));
   if(!frEl.innerHTML)frEl.innerHTML='<p class="muted">Loading the board…</p>';
-  await publishBoard();
+  await push();await publishBoard(); // bring this device up to date with the account before publishing
   const[b,f]=await Promise.all([sb.rpc("get_board",{p_week:A}),sb.rpc("get_feed")]);
   if(!showFriends)return;
   if(b.error||f.error){frEl.innerHTML='<p class="muted">Couldn\'t load the board. Check your internet connection, then tap Friends again.</p>';return;}
-  const days=d=>Math.round((new Date(today())-parse(d))/864e5);
+  const days=d=>Math.round((parse(today())-parse(d))/864e5);
   const rows=(b.data||[]).map((p,i)=>`<div class="brow ${p.me?"me":""}"><span class="rk">${i+1}</span><span class="av">${esc(initialsOf(p.name))}</span>
       <div class="who"><b>${esc(p.name)}${p.me?" (you)":""}</b><span>${p.workouts?`${p.workouts} workout${p.workouts===1?"":"s"} · goal ${int(p.goal)}${p.workouts>=p.goal?" ✓":""}`
         :p.last_workout?`last trained ${days(p.last_workout)===0?"today":days(p.last_workout)===1?"yesterday":days(p.last_workout)+" days ago"}`:"no workouts yet"}</span></div>
@@ -1110,12 +1213,12 @@ function renderBodyweight(){
     spark=`<svg class="spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--secondary)" stroke-width="2" points="${
       pts.map(p=>`${((parse(p.date)-t0)/span*116+2).toFixed(1)},${(38-(hi===lo?18:(p.kg-lo)/(hi-lo)*34)).toFixed(1)}`).join(" ")}"/></svg>`;}
   const d=last&&prev?Math.round((last.kg-prev.kg)*10)/10:null;
-  el.innerHTML=`<div class="bw"><div><small>BODYWEIGHT</small><b>${last?`${last.kg} kg`:"–"}</b><span>${last?(d==null?fmt(last.date):`${d>0?"+":d<0?"−":"±"}${Math.abs(d)} kg this week`):"Log your weight to track it"}</span></div>${spark}</div>
+  el.innerHTML=`<div class="bw"><div><small>BODYWEIGHT</small><b>${last?`${esc(String(last.kg))} kg`:"–"}</b><span>${last?(d==null?fmt(last.date):`${d>0?"+":d<0?"−":"±"}${Math.abs(d)} kg this week`):"Log your weight to track it"}</span></div>${spark}</div>
     <div class="row" id="bwRow" style="margin-top:8px"><button class="btn" id="bwAdd">+ Log today's weight</button></div>
-    <details><summary>History</summary>${list.slice().reverse().slice(0,60).map(x=>`<div class="lst"><span class="nm">${fmt(x.date)}</span><b>${x.kg} kg</b><button class="icon" data-bwdel="${esc(x.id)}" aria-label="Delete the ${fmt(x.date)} entry">✕</button></div>`).join("")||'<p class="muted">No entries yet.</p>'}</details>`;
+    <details><summary>History</summary>${list.slice().reverse().slice(0,60).map(x=>`<div class="lst"><span class="nm">${fmt(x.date)}</span><b>${esc(String(x.kg))} kg</b><button class="icon" data-bwdel="${esc(x.id)}" aria-label="Delete the ${fmt(x.date)} entry">✕</button></div>`).join("")||'<p class="muted">No entries yet.</p>'}</details>`;
   el.querySelector("#bwAdd").onclick=()=>{
     const row=el.querySelector("#bwRow");
-    row.innerHTML=`<input class="field" id="bwIn" inputmode="decimal" placeholder="kg" value="${last?last.kg:""}" style="max-width:120px" aria-label="Today's weight in kg"><button class="btn main" id="bwSave">Save</button><button class="btn" id="bwCancel">Cancel</button>`;
+    row.innerHTML=`<input class="field" id="bwIn" inputmode="decimal" placeholder="kg" value="${last?esc(String(last.kg)):""}" style="max-width:120px" aria-label="Today's weight in kg"><button class="btn main" id="bwSave">Save</button><button class="btn" id="bwCancel">Cancel</button>`;
     const inp=row.querySelector("#bwIn");inp.focus();inp.select();
     const go=()=>{const kg=parseFloat(inp.value.replace(",","."));if(!(kg>=25&&kg<=350)){alert("Type your weight in kg, between 25 and 350.");return;}logWeight(Math.round(kg*10)/10);renderBodyweight();};
     row.querySelector("#bwSave").onclick=go;inp.onkeydown=e=>{if(e.key==="Enter")go();};
@@ -1215,13 +1318,16 @@ function renderForm(){
     if(!form.p.length){alert("Pick at least one main muscle.");return;}
     let id=editId;
     if(!id){id=slug(name);if(S.exercises[id]){alert("That exercise already exists.");return;}S.exercises[id]={id,custom:true};}
-    Object.assign(S.exercises[id],{name,cat:f.querySelector("#fCat").value,p:[...form.p],s:[...form.s],link:safeUrl(rawLink),measure:f.querySelector("#fMeasure").value,u:now()});S.daysU=now();
-    f.querySelectorAll("[data-d]").forEach(c=>{const d=c.dataset.d,list=S.days[d],has=list.includes(id);if(c.checked&&!has)list.push(id);if(!c.checked&&has)list.splice(list.indexOf(id),1);});
+    Object.assign(S.exercises[id],{name,cat:f.querySelector("#fCat").value,p:[...form.p],s:[...form.s],link:safeUrl(rawLink),measure:f.querySelector("#fMeasure").value,u:now()});
+    const changed=[];f.querySelectorAll("[data-d]").forEach(c=>{const d=c.dataset.d,list=S.days[d];if(!list)return;const has=list.includes(id);
+      if(c.checked&&!has){list.push(id);changed.push(d);}if(!c.checked&&has){list.splice(list.indexOf(id),1);changed.push(d);}});
+    if(changed.length)markDays(...changed);
     editId=null;form={p:[],s:[]};save();renderAll();
   };
   f.querySelector("#fCancel")?.addEventListener("click",()=>{editId=null;form={p:[],s:[]};renderForm();});
   f.querySelector("#fDel")?.addEventListener("click",()=>{if(!confirm("Delete this exercise? Past logs keep its numbers but it won't show by name."))return;
-    delete S.exercises[editId];S.deleted.exercises[editId]=now();S.daysU=now();for(const d in S.days)S.days[d]=S.days[d].filter(v=>v!==editId);editId=null;form={p:[],s:[]};save();renderAll();});
+    delete S.exercises[editId];S.deleted.exercises[editId]=now();
+    const had=Object.keys(S.days).filter(d=>S.days[d].includes(editId));for(const d of had)S.days[d]=S.days[d].filter(v=>v!==editId);if(had.length)markDays(...had);editId=null;form={p:[],s:[]};save();renderAll();});
 }
 // "Your days": rename (type), reorder (drag ≡, or arrow keys on it), remove (✕), add.
 const daysEd=document.getElementById("daysEd");
@@ -1235,24 +1341,26 @@ function renderDaysEditor(){
     <button class="adddaybtn" id="addDayBtn">+ Add a day</button>`;
 }
 function daysChanged(){save();renderDaysEditor();renderWork();renderForm();renderExercises();refreshDerived();}
-function moveDay(id,to){const ids=dayIds().filter(x=>x!==id);ids.splice(Math.max(0,Math.min(to,ids.length)),0,id);setDayMeta(st=>st.dayOrder=ids);daysChanged();}
+function moveDay(id,to){const ids=dayIds().filter(x=>x!==id);ids.splice(Math.max(0,Math.min(to,ids.length)),0,id);setKey("dayOrder",ids);daysChanged();}
 daysEd.addEventListener("change",e=>{
   const row=e.target.closest(".dayrow");if(!row||!e.target.classList.contains("dname"))return;
   const id=row.dataset.id,v=e.target.value.trim().slice(0,24);
-  setDayMeta(st=>{if(v)st.dayNames[id]=v;else delete st.dayNames[id];});daysChanged();
+  if(v)setKey(id,v,"dayNames");daysChanged(); // an empty name puts the old one back
 });
 daysEd.addEventListener("click",e=>{
   if(e.target.id==="addDayBtn"){
-    const used=new Set([...Object.keys(S.days),...Object.keys(S.settings?.dayNames||{})]);
-    const id=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(l=>!used.has(l))||"d"+Date.now().toString(36);
-    S.days={...S.days,[id]:[]};S.daysU=now();setDayMeta(st=>{st.dayOrder=[...dayIds().filter(x=>x!==id),id];st.dayNames[id]=`Day ${id}`;});
+    // A random id, so days added on two devices never collide; the letter is only the starting name.
+    const id="d"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,12);
+    const names=new Set(dayIds().map(dayName)),label=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(l=>`Day ${l}`).find(n=>!names.has(n))||"New day";
+    S.days={...S.days,[id]:[]};markDays(id);setKey(id,label,"dayNames");setKey("dayOrder",[...dayIds().filter(x=>x!==id),id]);
     daysChanged();daysEd.querySelector(`.dayrow[data-id="${CSS.escape(id)}"] .dname`)?.select();return;
   }
   const b=e.target.closest('[data-act="rmday"]');if(!b)return;
   const id=b.closest(".dayrow").dataset.id;if(dayIds().length<2)return;
   if(!confirm(`Remove ${dayName(id)}?\n\nIts exercises stay in your list, and past workouts keep the name "${dayName(id)}".`))return;
-  const name=dayName(id),{[id]:gone,...rest}=S.days;S.days=rest;S.daysU=now();
-  setDayMeta(st=>{st.dayNames[id]=name;st.dayOrder=dayIds().filter(x=>x!==id);});
+  const name=dayName(id),{[id]:gone,...rest}=S.days;S.days=rest;
+  const t=now();S.daysU=t;S.settings={...S.settings,dayDel:{...(S.settings.dayDel||{}),[id]:t}};
+  setKey(id,name,"dayNames");setKey("dayOrder",dayIds().filter(x=>x!==id));
   if(curDay===id)openDay(dayIds()[0]);
   daysChanged();
 });
@@ -1282,7 +1390,7 @@ document.getElementById("exSearch").oninput=renderExercises;
 document.getElementById("allEx").addEventListener("click",e=>{
   const row=e.target.closest(".lst");if(!row)return;const id=row.dataset.id,d=e.target.dataset.d;
   if(d){
-    const list=S.days[d],i=list.indexOf(id),adding=i<0;adding?list.push(id):list.splice(i,1);S.daysU=now();
+    const list=S.days[d];if(!list)return;const i=list.indexOf(id),adding=i<0;adding?list.push(id):list.splice(i,1);markDays(d);
     // Keep the open workout for that day in step; a ticked-done exercise stays in today's log.
     if(cur.day===d){
       const k=cur.entries.findIndex(e=>e.exId===id);
@@ -1294,11 +1402,11 @@ document.getElementById("allEx").addEventListener("click",e=>{
     save();renderExercises();return;}
   if(e.target.dataset.act==="edit"){editId=id;const x=ex(id);form={p:[...x.p],s:[...x.s]};renderForm();document.getElementById("c-ex").scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"});}
 });
-document.getElementById("exportBtn").onclick=()=>{if(window.GymLogApp){alert(GymLogApp.saveFile(`gymlog-${today()}.json`,JSON.stringify(S,null,1)));return;}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download=`gymlog-${today()}.json`;a.click();};
+document.getElementById("exportBtn").onclick=async()=>{if(IN_APP){alert(await app("saveFile",`gymlog-${today()}.json`,JSON.stringify(S,null,1))||"Couldn't save.");return;}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download=`gymlog-${today()}.json`;a.click();};
 document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
 document.getElementById("importFile").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const j=JSON.parse(await f.text());if(!j.exercises||!j.sessions)throw 0;if(!confirm("Merge this backup file into the app?"))return;S=mergeState(S,j);save();openDay("A");renderAll();}
+  try{const j=JSON.parse(await f.text());if(!j.exercises||!j.sessions)throw 0;if(!confirm("Merge this backup file into the app?"))return;S=mergeState(S,j);save();openDay(dayIds()[0]);renderAll();}
   catch(err){alert("That file isn't a Gym Log backup.");}
 };
 
@@ -1311,10 +1419,10 @@ const CREDIT='3D model: <a href="https://github.com/organui/muscles-3d" target="
 // Chrome tab and Google sends the person back to gymlog://auth, which reopens this page signed in.
 async function googleSignIn(){
   const options={redirectTo:location.origin+location.pathname,queryParams:{prompt:"select_account"}};
-  if(IN_APP&&window.GymLogApp?.openAuth){
+  if(appCan("openAuth")){
     const{data,error}=await sb.auth.signInWithOAuth({provider:"google",options:{...options,redirectTo:"gymlog://auth",skipBrowserRedirect:true}});
     if(error||!data?.url){alert("Couldn't start sign-in. Check your internet connection and try again.");return;}
-    GymLogApp.openAuth(data.url);return;
+    app("openAuth",data.url);return;
   }
   await sb.auth.signInWithOAuth({provider:"google",options});
 }
@@ -1527,7 +1635,7 @@ async function authGate(){
   acctBtn.textContent=initials();acctBtn.hidden=false;
   sb.from("profiles").update({last_seen_at:new Date().toISOString()}).eq("id",UID).then(()=>{},()=>{});
   sb.from("profiles").update({app_version:APP_VERSION,platform:PLATFORM}).eq("id",UID).then(()=>{},()=>{});
-  sb.auth.onAuthStateChange((ev,sess)=>{if(ev==="SIGNED_OUT"||(sess&&sess.user.id!==UID))setTimeout(()=>location.reload());});
+  sb.auth.onAuthStateChange((ev,sess)=>{if(leaving)return;if(ev==="SIGNED_OUT"||(sess&&sess.user.id!==UID))setTimeout(()=>location.reload());});
 }
 const isPhone=()=>matchMedia("(max-width:760px)").matches;
 let prevTab="c-work";
@@ -1541,7 +1649,7 @@ function closeAccount(){document.body.classList.remove("acct");acctBtn.classList
 acctBtn.onclick=()=>document.body.classList.contains("acct")?closeAccount():openAccount();
 document.getElementById("acctClose").onclick=closeAccount;
 function saveFile(name,text,type){
-  if(window.GymLogApp)return GymLogApp.saveFile(name,text);
+  if(IN_APP)return app("saveFile",name,text);
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 // CSV cell: quoted when needed; text starting with = + - @ gets a leading ' so spreadsheets don't run it as a formula.
@@ -1561,7 +1669,7 @@ function renderAccount(){
     <label class="l">Google account</label><div class="field ro">${esc(ME.email)}</div>
     ${IN_APP?"":`<div class="acct-row"><div>Share my workouts for research<small>Without your name. Ali uses them for research and machine learning.</small></div>
       <button class="switch ${on?"on":""}" id="acRes" role="switch" aria-checked="${on}" aria-label="Share my workouts for research"></button></div>`}
-    ${window.GymLogApp?.setWeekSummary?`<div class="acct-row"><div>Sunday summary<small>A notification with your week, Sunday 8 pm</small></div>
+    ${appCan("setWeekSummary")?`<div class="acct-row"><div>Sunday summary<small>A notification with your week, Sunday 8 pm</small></div>
       <button class="switch ${S.settings?.weekSummary!==false?"on":""}" id="acSum" role="switch" aria-checked="${S.settings?.weekSummary!==false}" aria-label="Sunday summary"></button></div>`:""}
     ${ME.is_admin&&!IN_APP?'<button class="btn wide" id="acAdmin">Admin</button><div style="height:8px"></div>':""}
     <button class="btn wide" id="acExport">Download my data</button><div style="height:8px"></div>
@@ -1589,14 +1697,18 @@ function renderAccount(){
     await push();
     const c=changes(); // null = couldn't check with the account, so treat it as unsynced
     if((c===null||nChanges(c))&&!confirm("Some workouts may not have reached your account yet (you seem to be offline). Sign out anyway and lose them?"))return;
-    await sb.auth.signOut({scope:"local"});
+    leaving=true;clearInterval(pullTimer);
+    if(appCan("setWeekSummary"))await app("setWeekSummary",JSON.stringify({on:false,weeks:{}}));
     await idb.del(SKEY());try{localStorage.removeItem("gl-profile:"+UID);}catch(e){}
+    await sb.auth.signOut({scope:"local"}).catch(()=>{});
     location.reload();
   };
   acctEl.querySelector("#acDel").onclick=async()=>{
     if(!confirm("Delete your Gym Log account?\n\nThis permanently deletes all your workouts, exercises and plan from Gym Log. It can't be undone."))return;
     const{error}=await sb.rpc("delete_my_account");
     if(error){msg("Couldn't delete your account. Check your internet connection and try again.");return;}
+    leaving=true;clearInterval(pullTimer);
+    if(appCan("setWeekSummary"))await app("setWeekSummary",JSON.stringify({on:false,weeks:{}}));
     await idb.del(SKEY());try{localStorage.removeItem("gl-profile:"+UID);}catch(e){}
     await sb.auth.signOut().catch(()=>{});location.reload();
   };
@@ -1752,7 +1864,7 @@ document.getElementById("adRefresh").onclick=openAdmin;
 
 // The Android app checks the website for a newer release and offers it; the web version is always current.
 async function checkUpdate(){
-  if(!IN_APP||!window.GymLogApp?.openUrl)return;
+  if(!appCan("openUrl"))return;
   try{
     const r=await fetch(SITE+"version.json",{cache:"no-store"});if(!r.ok)return;
     const v=await r.json();
@@ -1764,8 +1876,8 @@ async function checkUpdate(){
     el.querySelector("small").textContent=v.notes||"";
     const url=new URL(v.apk,SITE).href,go=el.querySelector(".go");
     // 2.2+ downloads and installs inside the app; 2.1 opens the download in the browser.
-    go.textContent=window.GymLogApp.installUpdate?"Update":"Download";
-    go.onclick=()=>window.GymLogApp.installUpdate?GymLogApp.installUpdate(url):GymLogApp.openUrl(url);
+    go.textContent=appCan("installUpdate")?"Update":"Download";
+    go.onclick=()=>appCan("installUpdate")?app("installUpdate",url):app("openUrl",url);
     el.querySelector(".x").onclick=()=>{el.hidden=true;try{localStorage.setItem("gl-upd-hidden",v.versionCode);}catch(e){}};
     el.hidden=false;
   }catch(e){}
@@ -1796,7 +1908,7 @@ function showTab(id){
 document.getElementById("tabs").addEventListener("click",e=>{const t=e.target.closest("button")?.dataset.t;if(t)showTab(t);});
 function refreshDerived(){renderReview();renderWeek();renderProgress();}
 function renderAll(){renderWork();renderDaysEditor();renderForm();renderExercises();refreshDerived();}
-window.GymLogApp?.bootOk?.(); // the app's pages loaded and started; tells the Android app this build is good
+if(appCan("bootOk"))app("bootOk"); // the app's pages loaded and started; tells the Android app this build is good
 await authGate();
 await load();
 new ResizeObserver(()=>drawChart()).observe(document.getElementById("chart"));

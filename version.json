@@ -1,6 +1,6 @@
 {
- "versionCode": 6,
- "versionName": "2.4",
+ "versionCode": 7,
+ "versionName": "2.5",
  "apk": "download/GymLog.apk",
- "notes": "New: weekly goal and streak on the Week tab, and a summary of your week (also as a Sunday evening notification)."
+ "notes": "New: friends board and activity feed (Week \u2192 Friends). Plus safety fixes: safer app updates and messages, and plans that merge correctly across your devices."
 }
