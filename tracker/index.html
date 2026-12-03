@@ -116,6 +116,16 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .lst{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .lst .nm{flex:1;min-width:0}
 .lst .nm small{display:block;color:var(--faint);font-size:11px}
+#friendsView[hidden],#meView[hidden],#goalPick[hidden]{display:none}
+.seg{display:flex;margin:0 16px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:999px;padding:8px;font-weight:600;color:var(--muted);min-height:40px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.brow{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.brow.me{border-color:var(--accent)}.brow .rk{width:18px;text-align:center;font-weight:700;color:var(--muted)}
+.brow .av{width:34px;height:34px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.brow .who{flex:1;min-width:0}.brow .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brow .who span{font-size:12px;color:var(--muted)}
+.brow .stk{color:var(--secondary);font-weight:700;white-space:nowrap}
+.feed{border-top:1px solid var(--line);padding:8px 0}.feed b{display:block;font-size:14px}.feed span{font-size:12px;color:var(--muted)}
 .goal{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .goal b{font-size:18px}.goal small{display:block;font-size:12px;color:var(--muted)}
 .goal .gprog{display:flex;align-items:center;gap:10px;margin:10px 0 6px}.goal .gprog b{font-size:15px}
@@ -250,10 +260,14 @@ nav.tabs{display:none}
   <!-- 3. Week -->
   <section class="col" id="c-week">
     <h2>This Week</h2>
+    <div class="seg" role="tablist" aria-label="Show"><button role="tab" id="segMe" aria-selected="true" class="on">Me</button><button role="tab" id="segFr" aria-selected="false">Friends</button></div>
+    <div class="pad" id="friendsView" hidden></div>
+    <div id="meView">
     <div class="wk"><button class="icon" id="wkPrev">‹</button><b id="wkLabel"></b><button class="icon" id="wkNext">›</button></div>
     <div class="viewer" id="v-week"></div>
     <div class="legend"><span><i style="background:#4a2a28"></i>0 times</span><span><i style="background:#ffa23d"></i>1 time</span><span><i style="background:#ff3b2f"></i>2+ times</span></div>
     <div class="pad"><div id="goalCard"></div><div class="stats" id="wkStats"></div><div id="wkLog"></div></div>
+    </div>
   </section>
   <!-- 4. Progress -->
   <section class="col" id="c-prog">
@@ -538,7 +552,29 @@ async function push(){
     const c=changes();if(nChanges(c)){await upload(c);R=await fetchRemote();}
     if(rev===localRev)adopt(mergeState(S,R));
     setSync("ok","synced");
+    publishBoard();
   }catch(e){console.warn(e);setSync("wait",HERE);reportError("sync",e,"push");}
+}
+/* Friends board: this person's own board row (weekly numbers) and feed rows (finished workouts of the last
+   30 days with their PRs). Only sent when something changed. Everyone reads them via get_board / get_feed. */
+let boardSent=null;
+async function publishBoard(){
+  try{
+    const A=ymd(weekStart(new Date())),cutoff=ymd(addDays(new Date(),-30)),t=weekTally();
+    const done=S.sessions.filter(s=>s.end&&workedOut(s)&&s.date>=cutoff&&/^[A-Za-z0-9_-]{1,40}$/.test(s.id));
+    const last=S.sessions.filter(workedOut).map(s=>s.date).sort().at(-1)||null;
+    const row={user_id:UID,week_start:A,workouts:Math.min(50,t[A]||0),goal:goalFor(A),streak:Math.min(600,streak()),last_workout:last};
+    const feed=done.map(s=>({user_id:UID,id:s.id,at:new Date(s.end).toISOString(),day_name:dayName(s.day).slice(0,24),
+      exercises:Math.min(100,s.entries.filter(e=>entryDone(e)).length),
+      prs:prsIn(s).slice(0,10).map(r=>`${ex(r.exId)?.name||"Exercise"} ${r.now}`.slice(0,120))}));
+    const key=JSON.stringify([row,feed]);if(key===boardSent)return;
+    let r=await sb.from("board").upsert({...row,updated_at:new Date().toISOString()});if(r.error)throw r.error;
+    if(feed.length){r=await sb.from("feed").upsert(feed);if(r.error)throw r.error;}
+    const{data:mine,error}=await sb.from("feed").select("id").eq("user_id",UID);if(error)throw error;
+    const keep=new Set(feed.map(f=>f.id)),gone=(mine||[]).map(x=>x.id).filter(id=>!keep.has(id));
+    if(gone.length){r=await sb.from("feed").delete().eq("user_id",UID).in("id",gone);if(r.error)throw r.error;}
+    boardSent=key;
+  }catch(e){reportError("board",e,"publish");}
 }
 async function pull(){
   if(syncing||document.hidden)return;
@@ -1013,6 +1049,37 @@ function renderWeek(){
   document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${missed}</b><span>muscles not hit</span></div>`;
   document.getElementById("wkLog").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(a,i),k=ymd(d),list=ws.filter(s=>s.date===k);
     return `<div class="day"><div class="d">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b></div><div class="sess">${list.map(s=>`<button data-id="${esc(s.id)}">${esc(dayName(s.day))}${int(s.rating)?` · ${int(s.rating)}/10`:""} · ${s.entries.filter(e=>entryDone(e)).length} ex</button>`).join("")||'<span class="rest">rest</span>'}</div>${k<=today()?`<button class="addday" data-date="${k}" title="Log a workout on this day">+</button>`:""}</div>`;}).join("");
+}
+// Friends: the board (everyone on Gym Log, ranked by workouts this week) and recent activity.
+let showFriends=false;
+const frEl=document.getElementById("friendsView");
+function setFriends(on){showFriends=on;frEl.hidden=!on;document.getElementById("meView").hidden=on;
+  for(const[id,v] of [["segMe",!on],["segFr",on]]){const b=document.getElementById(id);b.classList.toggle("on",v);b.setAttribute("aria-selected",String(v));}
+  if(on)renderFriends();}
+document.getElementById("segMe").onclick=()=>setFriends(false);
+document.getElementById("segFr").onclick=()=>setFriends(true);
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);if(m<60)return m<2?"just now":`${m} min ago`;const h=Math.round(m/60);if(h<24)return `${h} h ago`;const d=Math.round(h/24);return d===1?"yesterday":`${d} days ago`;};
+const initialsOf=n=>(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+async function renderFriends(){
+  const A=ymd(weekStart(new Date()));
+  if(!frEl.innerHTML)frEl.innerHTML='<p class="muted">Loading the board…</p>';
+  await publishBoard();
+  const[b,f]=await Promise.all([sb.rpc("get_board",{p_week:A}),sb.rpc("get_feed")]);
+  if(!showFriends)return;
+  if(b.error||f.error){frEl.innerHTML='<p class="muted">Couldn\'t load the board. Check your internet connection, then tap Friends again.</p>';return;}
+  const days=d=>Math.round((new Date(today())-parse(d))/864e5);
+  const rows=(b.data||[]).map((p,i)=>`<div class="brow ${p.me?"me":""}"><span class="rk">${i+1}</span><span class="av">${esc(initialsOf(p.name))}</span>
+      <div class="who"><b>${esc(p.name)}${p.me?" (you)":""}</b><span>${p.workouts?`${p.workouts} workout${p.workouts===1?"":"s"} · goal ${int(p.goal)}${p.workouts>=p.goal?" ✓":""}`
+        :p.last_workout?`last trained ${days(p.last_workout)===0?"today":days(p.last_workout)===1?"yesterday":days(p.last_workout)+" days ago"}`:"no workouts yet"}</span></div>
+      <span class="stk">${p.streak?`🔥 ${int(p.streak)}`:""}</span></div>`).join("");
+  const items=[];for(const x of f.data||[]){const who=x.me?"You":esc(x.name.split(/\s+/)[0]);
+    if(x.kind==="joined"){items.push([x.at,`<b>${esc(x.name)} joined Gym Log</b><span>${ago(x.at)}</span>`]);continue;}
+    const prs=Array.isArray(x.prs)?x.prs:[];
+    items.push([x.at,`<b>${who} finished ${esc(x.day_name)}</b><span>${int(x.exercises)} exercise${int(x.exercises)===1?"":"s"}${prs.length?` · 🏆 ${prs.length} PR${prs.length===1?"":"s"}`:""} · ${ago(x.at)}</span>`]);
+    for(const pr of prs)items.push([x.at,`<b>${who} hit a PR</b><span>${esc(pr)} · ${ago(x.at)}</span>`]);}
+  frEl.innerHTML=`<label class="l" style="margin-top:0">Board · ${rangeText(A,ymd(addDays(parse(A),6)))}</label>${rows||'<p class="muted">Nobody here yet.</p>'}
+    <label class="l">Activity</label>${items.map(([,h])=>`<div class="feed">${h}</div>`).join("")||'<p class="muted">Finished workouts and PRs from the last 30 days show here.</p>'}
+    <p class="muted" style="font-size:12px;margin-top:14px">Everyone on Gym Log sees this board: names, weekly workouts, streaks, finished workouts and PRs. Your full logs, notes, bodyweight and profile stay private.</p>`;
 }
 document.getElementById("wkPrev").onclick=()=>{weekOff--;renderWeek();};
 document.getElementById("wkNext").onclick=()=>{if(weekOff<0){weekOff++;renderWeek();}};
