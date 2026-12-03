@@ -1,6 +1,6 @@
 {
- "versionCode": 3,
- "versionName": "2.1",
+ "versionCode": 4,
+ "versionName": "2.2",
  "apk": "download/GymLog.apk",
- "notes": "New: the app tells you when an update is ready, and sync problems are reported so they get fixed."
+ "notes": "Updates now download and install from inside the app, and you get a notification when one is ready."
 }

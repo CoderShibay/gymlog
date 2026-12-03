@@ -1136,11 +1136,25 @@ async function checkUpdate(){
     const el=document.getElementById("upd");
     el.querySelector("b").textContent=`Gym Log ${v.versionName} is ready`;
     el.querySelector("small").textContent=v.notes||"";
-    el.querySelector(".go").onclick=()=>GymLogApp.openUrl(new URL(v.apk,SITE).href);
+    const url=new URL(v.apk,SITE).href,go=el.querySelector(".go");
+    // 2.2+ downloads and installs inside the app; 2.1 opens the download in the browser.
+    go.textContent=window.GymLogApp.installUpdate?"Update":"Download";
+    go.onclick=()=>window.GymLogApp.installUpdate?GymLogApp.installUpdate(url):GymLogApp.openUrl(url);
     el.querySelector(".x").onclick=()=>{el.hidden=true;try{localStorage.setItem("gl-upd-hidden",v.versionCode);}catch(e){}};
     el.hidden=false;
   }catch(e){}
 }
+// The Android app reports how the update is going (also when it was started from the notification).
+window.glUpdate=state=>{
+  const el=document.getElementById("upd"),go=el.querySelector(".go"),msg=el.querySelector("small");
+  if(el.hidden){el.querySelector("b").textContent="Updating Gym Log";el.hidden=false;}
+  const S={downloading:["Downloading…",true,"This takes a few seconds."],
+           installing:["Update",false,"Tap Update on Android's screen to finish."],
+           permission:["Update",false,"Allow Gym Log to install apps, then come back here."],
+           error:["Try again",false,"The download didn't finish. Check your internet and try again."]}[state];
+  if(!S)return;
+  go.textContent=S[0];go.disabled=S[1];msg.textContent=S[2];
+};
 
 /* ---------- tabs & boot ---------- */
 const TABS=[["c-work","🏋️","Workout"],["c-review","📝","Review"],["c-week","📅","Week"],["c-prog","📈","Progress"],["c-ex","➕","Exercises"]];
