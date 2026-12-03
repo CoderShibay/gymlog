@@ -130,6 +130,11 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .pick input{width:20px;height:20px}
 .avatar{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:12px;font-weight:700;padding:0;flex:none}
 .avatar.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.upd{display:flex;gap:10px;align-items:center;margin:0 14px 10px;padding:10px 12px;border-radius:12px;background:#102338;border:1px solid #2a5a8a;flex:none}
+.upd[hidden]{display:none}
+.upd div{flex:1;min-width:0}.upd b{display:block;font-size:14px}.upd small{color:var(--muted);font-size:12px}
+.upd .go{background:var(--accent);color:#04101f;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;min-height:36px}
+.upd .x{background:none;border:0;color:var(--muted);font-size:16px;width:36px;height:36px}
 .col>h2.hx{display:flex;align-items:center;justify-content:space-between;padding-top:8px;padding-bottom:6px}
 .gate{position:fixed;inset:0;background:var(--bg);z-index:50;overflow-y:auto;display:flex;justify-content:center}
 .gate[hidden]{display:none}
@@ -175,6 +180,7 @@ nav.tabs{display:none}
   <!-- 1. Workout -->
   <section class="col show" id="c-work">
     <h2>Workout</h2>
+    <div class="upd" id="upd" hidden role="status"><div><b></b><small></small></div><button class="go">Download</button><button class="x" aria-label="Hide this update notice">✕</button></div>
     <div class="viewer" id="v-work"></div>
     <div class="pad">
       <div class="row" style="margin-bottom:6px"><div class="chips" id="dayChips"></div><span style="margin-left:auto" class="row"><button class="link" id="toToday" hidden>Today</button><input type="date" class="datein" id="workDate"></span></div>
@@ -324,6 +330,26 @@ const SB_URL="https://lrilosjwdlufgmqlsxlt.supabase.co",SB_KEY="sb_publishable_K
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const CONSENT_V="2026-12-v2"; // matches docs/privacy-and-consent.md; changing it asks everyone again
 let UID=null,ME=null; // signed-in person's id and profile row
+/* App version and error reports. The Android app tells the page its version through the bridge;
+   2.0 had no versionCode() yet, so an app without it but with openAuth() is 2.0 (code 2). */
+const SITE="https://codershibay.github.io/gymlog/";
+const PLATFORM=IN_APP?"android":"web";
+const APP_CODE=IN_APP?(window.GymLogApp?.versionCode?.()||2):0;
+const APP_VERSION=IN_APP?`android ${window.GymLogApp?.versionName?.()||"2.0"}`:"web";
+// Errors go to the client_errors table so Ali sees them on the admin page. At most 20 per
+// session, the same message at most once every 10 minutes, and nothing while offline.
+const sentErr=new Map();let errCount=0;
+function reportError(kind,err,detail){
+  try{
+    if(!UID||!navigator.onLine||errCount>=20)return;
+    const message=String(err?.message||err||"unknown").slice(0,500),key=kind+"|"+message,t=Date.now();
+    if(sentErr.has(key)&&t-sentErr.get(key)<600000)return;
+    sentErr.set(key,t);errCount++;
+    sb.from("client_errors").insert({kind,message,detail:String(detail??err?.stack??"").slice(0,2000),platform:PLATFORM,app_version:APP_VERSION}).then(()=>{},()=>{});
+  }catch(e){}
+}
+addEventListener("error",e=>reportError("script",e.error||e.message,`${e.filename}:${e.lineno}:${e.colno}`));
+addEventListener("unhandledrejection",e=>reportError("promise",e.reason));
 const idb={
   db:null,
   open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open("gymlog",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
@@ -407,7 +433,7 @@ async function push(){
     R=await fetchRemote();
     if(rev===localRev)adopt(mergeState(S,R));
     setSync("ok","synced");
-  }catch(e){console.warn(e);setSync("wait",HERE);}
+  }catch(e){console.warn(e);setSync("wait",HERE);reportError("sync",e,"push");}
 }
 async function pull(){
   if(syncing||document.hidden)return;
@@ -419,7 +445,7 @@ async function pull(){
     R=await fetchRemote();
     adopt(mergeState(S,R));
     if(nChanges(changes()))push();else setSync("ok","synced");
-  }catch(e){setSync("wait",HERE);}
+  }catch(e){setSync("wait",HERE);reportError("sync",e,"pull");}
   finally{syncing=false;}
 }
 // Take a merged state; re-render only if something actually changed.
@@ -439,7 +465,7 @@ async function syncNow(){
     const c=changes();if(nChanges(c)){await upload(c);R=await fetchRemote();adopt(mergeState(S,R));}
     setSync("ok",`synced ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`);
   }catch(e){
-    console.warn(e);setSync("wait",HERE);
+    console.warn(e);setSync("wait",HERE);reportError("sync",e,"sync button");
     alert("Couldn't reach your Gym Log account.\n\nYour workouts are saved on this device and will sync by themselves once you're online. Tap Sync again to retry.");
   }finally{syncing=false;}
 }
@@ -448,7 +474,7 @@ async function load(){
   try{navigator.storage?.persist?.();}catch(e){}
   let local=null;
   try{local=await idb.get(SKEY());}catch(e){}
-  try{R=await fetchRemote();}catch(e){console.warn(e);}
+  try{R=await fetchRemote();}catch(e){console.warn(e);reportError("sync",e,"first load");}
   if(local){local.deleted??={sessions:{},exercises:{}};local.daysU??=0;local.settingsU??=0;}
   S=R?mergeState(local||seedState(),R):(local||seedState());
   await idb.put(SKEY(),S);
@@ -968,7 +994,6 @@ function showSignIn(problem){
     <div class="viewer" id="heroV"></div>
     ${problem?`<div class="note strong">Sign-in didn't finish (${esc(problem)}). Please try again.</div>`:""}
     <button class="gbtn" id="gSign">${GLOGO}<span>Sign in with Google</span></button>
-    <div class="note">Invite only: send Ali your Gmail to get in.</div>
     <div class="grow"></div><div class="credit">${CREDIT}</div>`;
   gateCard.querySelector("#gSign").onclick=googleSignIn;
   // The slowly turning body tells people what the app is before they sign in.
@@ -1034,6 +1059,7 @@ async function authGate(){
   gate.hidden=true;gateCard.innerHTML="";
   acctBtn.textContent=initials();acctBtn.hidden=false;
   sb.from("profiles").update({last_seen_at:new Date().toISOString()}).eq("id",UID).then(()=>{},()=>{});
+  sb.from("profiles").update({app_version:APP_VERSION,platform:PLATFORM}).eq("id",UID).then(()=>{},()=>{});
   sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.reload();});
 }
 const isPhone=()=>matchMedia("(max-width:760px)").matches;
@@ -1069,7 +1095,8 @@ function renderAccount(){
     <button class="btn wide" id="acOut">Sign out</button>
     <div style="height:28px"></div>
     <button class="btn wide danger" id="acDel">Delete my account</button>
-    <p class="muted" id="acMsg" role="status"></p>`;
+    <p class="muted" id="acMsg" role="status"></p>
+    <p class="muted" style="text-align:center;margin-top:28px">${IN_APP?`Gym Log ${esc(window.GymLogApp?.versionName?.()||"2.0")}`:"Gym Log on the web"}</p>`;
   const msg=t=>acctEl.querySelector("#acMsg").textContent=t;
   acctEl.querySelector("#acName").onchange=async e=>{
     try{await saveProfile({name:e.target.value.trim()||null});acctBtn.textContent=initials();msg("Name saved.");}
@@ -1097,6 +1124,24 @@ function renderAccount(){
   };
 }
 
+// The Android app checks the website for a newer release and offers it; the web version is always current.
+async function checkUpdate(){
+  if(!IN_APP||!window.GymLogApp?.openUrl)return;
+  try{
+    const r=await fetch(SITE+"version.json",{cache:"no-store"});if(!r.ok)return;
+    const v=await r.json();
+    if(!(v.versionCode>APP_CODE))return;
+    let hidden=0;try{hidden=+localStorage.getItem("gl-upd-hidden")||0;}catch(e){}
+    if(hidden>=v.versionCode)return;
+    const el=document.getElementById("upd");
+    el.querySelector("b").textContent=`Gym Log ${v.versionName} is ready`;
+    el.querySelector("small").textContent=v.notes||"";
+    el.querySelector(".go").onclick=()=>GymLogApp.openUrl(new URL(v.apk,SITE).href);
+    el.querySelector(".x").onclick=()=>{el.hidden=true;try{localStorage.setItem("gl-upd-hidden",v.versionCode);}catch(e){}};
+    el.hidden=false;
+  }catch(e){}
+}
+
 /* ---------- tabs & boot ---------- */
 const TABS=[["c-work","🏋️","Workout"],["c-review","📝","Review"],["c-week","📅","Week"],["c-prog","📈","Progress"],["c-ex","➕","Exercises"]];
 document.getElementById("tabs").innerHTML=TABS.map(([id,i,l])=>`<button data-t="${id}"><span>${i}</span>${l}</button>`).join("");
@@ -1118,6 +1163,7 @@ openDay(Object.keys(S.days)[0]);
 renderAll();
 let tab="c-work";try{tab=localStorage.getItem("gl-tab")||tab;}catch(e){}
 showTab(tab);
+checkUpdate();
 if(!IN_APP&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
