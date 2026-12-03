@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1014">
+<!-- No frames, plugins or foreign <base>: only Gym Log's own pages ever run here (the Android bridge relies on it). -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'self'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <title>Gym Log</title>
@@ -114,7 +116,20 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .lst{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .lst .nm{flex:1;min-width:0}
 .lst .nm small{display:block;color:var(--faint);font-size:11px}
-.dd{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:12px;color:var(--muted)}
+.eff{display:grid;grid-template-columns:auto repeat(10,1fr);gap:3px;align-items:center;padding:4px 10px 2px}
+.eff span{font-size:12px;color:var(--muted);margin-right:6px}
+.eff button{padding:0;min-height:32px;border-radius:7px;border:1px solid var(--line);background:transparent;font-size:12px;color:var(--muted)}
+.eff button.on{background:var(--secondary);color:#1a1000;border-color:var(--secondary);font-weight:700}
+.bw{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bw small{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em}.bw b{display:block;font-size:22px}.bw span{font-size:12px;color:var(--muted)}
+.bw .spark{flex:1;height:44px;min-width:80px}
+.dayrow{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.dayrow .dname{flex:1;min-width:0;padding:8px 10px;font-weight:600}
+.dayrow .grip{width:34px;height:34px;border:0;background:none;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;flex:none}
+.dayrow.dragging{position:relative;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.45);border-color:var(--accent)}
+.dayrow .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.adddaybtn{width:100%;padding:10px;border-radius:12px;border:1px dashed var(--muted);background:none;font-weight:600;margin-bottom:8px}
+.dd{width:auto;min-width:30px;max-width:76px;height:30px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:12px;color:var(--muted)}
 .dd.on{background:var(--accent);border-color:var(--accent);color:#04101f;font-weight:700}
 .mgrid{display:flex;flex-wrap:wrap;gap:6px}
 .mgrid button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:12px;color:var(--muted)}
@@ -159,6 +174,31 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .acct-row div{flex:1;font-size:14px}
 .acct-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .ro{color:var(--muted);overflow-wrap:anywhere}
+.mpg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mp{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.mp small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.mp b{font-size:22px}.mp span{font-size:11px;color:var(--muted)}
+.mp.good b{color:var(--good)}.mp.gold b{color:var(--secondary)}.mp.held{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.mpcard{margin:6px 0 12px;padding:12px 14px;border-radius:12px;background:#1e2733;border:1px solid var(--accent);font-size:14px}
+.mpcard p{margin:8px 0;line-height:1.55}.mpcard small{color:var(--muted);font-size:12px}
+.mpcardbtn{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);margin-bottom:4px}
+.mpcardbtn b{font-size:15px}.mpcardbtn span{grid-column:1;font-size:12px}.mpcardbtn i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:var(--accent);font-weight:600}
+.gate .chips .chip{min-height:36px}
+.admin{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+.admin[hidden]{display:none}
+.adhead{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.adhead h1{font-size:17px;margin:0;flex:1}
+.adcols{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:14px;padding:14px;flex:1;min-height:0}
+.adcol{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-y:auto;padding:14px;min-height:0}
+.admin .viewer{margin:0 0 12px;height:300px}
+.adp{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.adp.on{border-color:var(--accent)}.adp small{color:var(--muted);font-size:12px;white-space:nowrap}
+.pill.new{display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--accent);color:#04101f;vertical-align:middle}
+.admin table{font-size:13px}.admin th{color:var(--muted);font-weight:600}.admin tr.click{cursor:pointer}.admin tr.click:hover td{background:var(--panel2)}
+.adtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.adbar{display:grid;grid-template-columns:1fr 34px;gap:2px 8px;margin:8px 0;font-size:13px}.adbar span{grid-column:1/3}
+.adbar i{display:block;height:8px;border-radius:4px;background:var(--primary)}.adbar small{grid-row:2;grid-column:2;color:var(--muted);text-align:right;font-size:11px}
+.note.warn{border-color:var(--secondary);color:var(--text)}.warnt{color:var(--secondary)}
+@media (max-width:1000px){.adcols{grid-template-columns:1fr;overflow-y:auto}.adcol{overflow:visible}}
 @media (min-width:761px){#c-acct{display:none}body.acct #c-ex{display:none}body.acct #c-acct{display:flex}}
 nav.tabs{display:none}
 @media (max-width:760px){
@@ -206,6 +246,7 @@ nav.tabs{display:none}
   <section class="col" id="c-prog">
     <h2>Progress</h2>
     <div class="pad" style="padding-bottom:10px"><div class="chips" id="periodChips"></div></div>
+    <div class="pad" id="bwCard" style="padding-bottom:10px"></div>
     <div class="viewer" id="v-heat"></div>
     <div class="legend"><span>less</span><span class="grad"></span><span id="heatMax">more</span></div>
     <div class="pad">
@@ -220,8 +261,9 @@ nav.tabs{display:none}
   <section class="col" id="c-ex">
     <h2>Exercises &amp; Links</h2>
     <div class="pad">
+      <div id="daysEd"></div>
       <div id="exForm"></div>
-      <label class="l">All exercises: tap A / B / C to put them in a day</label>
+      <label class="l">All exercises: tap a day to add</label>
       <input class="field" id="exSearch" placeholder="Search…">
       <div id="allEx"></div>
       <label class="l">Backup</label>
@@ -233,11 +275,27 @@ nav.tabs{display:none}
   <section class="col" id="c-acct"><h2 class="hx"><span>Account</span><button class="icon" id="acctClose" aria-label="Close account">✕</button></h2><div class="pad" id="acct"></div></section>
 </main>
 <nav class="tabs" id="tabs"></nav>
+<div class="admin" id="admin" hidden>
+  <div class="adhead"><h1>Gym Log · Admin</h1><span class="muted" id="adStamp"></span><button class="btn" id="adRefresh">⟳ Refresh</button><button class="btn" id="adBack">‹ Back to app</button></div>
+  <div class="adcols">
+    <section class="adcol" id="adLeft"></section>
+    <section class="adcol" id="adMid">
+      <div class="chips" id="adTabs"></div>
+      <div id="adFriends">
+        <div class="row" style="margin:14px 0 8px"><b class="muted" id="adWho" style="flex:1;font-size:12px;letter-spacing:.08em">EVERYONE</b><div class="chips" id="adPeriods"></div></div>
+        <div class="viewer" id="adV"></div>
+        <div id="adTable"></div>
+      </div>
+      <div id="adOther" hidden style="margin-top:12px;overflow-x:auto"></div>
+    </section>
+    <section class="adcol" id="adRight"></section>
+  </div>
+</div>
 <div class="gate" id="gate" hidden><div class="card" id="gateCard"></div></div>
 <div class="modal" id="picker"><div class="sheet">
   <div class="top"><div class="row" style="margin-bottom:8px"><b style="flex:1">Add exercises</b><button class="icon" id="pickClose">✕</button></div><input class="field" id="pickSearch" placeholder="Search…"></div>
   <div class="body" id="pickList"></div>
-  <div class="foot"><span class="muted" style="flex:1">Also saved to Day <span id="pickDay"></span></span><button class="btn main" id="pickAdd">Add</button></div>
+  <div class="foot"><span class="muted" style="flex:1">Also saved to <span id="pickDay"></span></span><button class="btn main" id="pickAdd">Add</button></div>
 </div></div>
 
 <script type="module">
@@ -308,9 +366,10 @@ const measureOf=x=>x?.measure||MEASURE[x?.id]||"reps";
 const bare=v=>String(v??"").replace(/(s|min)$/,"");
 function seedState(){
   const exercises={};
-  SEED.forEach(([name,cat,p,s])=>exercises[slug(name)]={id:slug(name),name,cat,p,s,link:"",custom:false,measure:MEASURE[slug(name)]||"reps"});
+  // u:-1 = the app's own fallback copy; the shared list from the account (u 0) replaces it.
+  SEED.forEach(([name,cat,p,s])=>exercises[slug(name)]={id:slug(name),name,cat,p,s,link:"",custom:false,measure:MEASURE[slug(name)]||"reps",u:-1});
   // New people start with empty days; -1 means "never saved", so a plan already in the account wins.
-  return {v:2,updatedAt:0,exercises,days:{A:[],B:[],C:[]},daysU:-1,sessions:[],settings:{rest:90},settingsU:-1,deleted:{sessions:{},exercises:{}}};
+  return {v:2,updatedAt:0,exercises,days:{A:[],B:[],C:[]},daysU:-1,sessions:[],bw:[],settings:{rest:90},settingsU:-1,deleted:{sessions:{},exercises:{},bw:{}}};
 }
 
 /* ---------- dates ---------- */
@@ -322,13 +381,16 @@ const today=()=>ymd(new Date());
 const weekStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x;};
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const fmt=s=>parse(s).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+// Only real web links are kept or opened (no javascript: or other schemes).
+const safeUrl=u=>{try{const x=new URL(String(u||"").trim());return x.protocol==="https:"||x.protocol==="http:"?x.href:"";}catch(e){return "";}};
+const int=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n):0;};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- storage: IndexedDB on this device + the person's Gym Log account (Supabase) ---------- */
 const IN_APP=location.hostname==="gymlog.local";
 const SB_URL="https://lrilosjwdlufgmqlsxlt.supabase.co",SB_KEY="sb_publishable_Kq7fhGfXSRpnYqF33LBxVA_ffuswP5N";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const CONSENT_V="2026-12-v2"; // matches docs/privacy-and-consent.md; changing it asks everyone again
+const CONSENT_V="2026-12-v3"; // version of terms.html; changing it asks everyone to agree again
 let UID=null,ME=null; // signed-in person's id and profile row
 /* App version and error reports. The Android app tells the page its version through the bridge;
    2.0 had no versionCode() yet, so an app without it but with openAuth() is 2.0 (code 2). */
@@ -354,7 +416,7 @@ const idb={
   db:null,
   open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open("gymlog",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
   async get(k){const db=await this.open();return new Promise(res=>{const r=db.transaction("kv").objectStore("kv").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);});},
-  async put(k,v){const db=await this.open();return new Promise(res=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=res;});},
+  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("save aborted"));});},
   async del(k){const db=await this.open();return new Promise(res=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").delete(k);t.oncomplete=res;t.onerror=res;});}
 };
 // Each person's copy is kept under their own key, so a shared device never mixes accounts.
@@ -365,72 +427,102 @@ function setSync(cls,txt){syncEl.className="sync "+cls;syncEl.querySelector("spa
 /* Sync: every workout and exercise carries its own change time (u), and deletions leave a
    tombstone, so this device and the account merge record by record instead of overwriting
    each other. The database applies the same rule: it ignores a write older than what it holds. */
-const now=()=>Date.now();
+let lastRev=0;
+const now=()=>{const t=Date.now();lastRev=t>lastRev?t:lastRev+1;return lastRev;};
+// Highest change time already in a state, so new edits always come after it even if the clock went back.
+const maxRev=st=>Math.max(0,...(st.sessions||[]).map(x=>x.u||0),...Object.values(st.exercises||{}).map(x=>x.u||0),...(st.bw||[]).map(x=>x.u||0),
+  ...Object.values(st.deleted||{}).flatMap(d=>Object.values(d||{})),st.daysU||0,st.settingsU||0);
 function mergeState(a,b){
   if(!b||!b.exercises)return a;if(!a||!a.exercises)return b;
-  const del={sessions:{},exercises:{}};
-  for(const st of[a,b])for(const k of["sessions","exercises"])for(const[id,t]of Object.entries(st.deleted?.[k]||{}))del[k][id]=Math.max(del[k][id]||0,t);
+  const del={sessions:{},exercises:{},bw:{}};
+  for(const st of[a,b])for(const k of["sessions","exercises","bw"])for(const[id,t]of Object.entries(st.deleted?.[k]||{}))del[k][id]=Math.max(del[k][id]||0,t);
   const su=x=>x.u||x.end||x.start||0;
   const sm=new Map();for(const x of[...a.sessions,...b.sessions]){const o=sm.get(x.id);if(!o||su(x)>su(o))sm.set(x.id,x);}
   const exs={};for(const x of[...Object.values(a.exercises),...Object.values(b.exercises)]){const o=exs[x.id];if(!o||(x.u||0)>(o.u||0))exs[x.id]=x;}
   for(const id in exs)if((del.exercises[id]||0)>=(exs[id].u||0)&&del.exercises[id])delete exs[id];
+  const bm=new Map();for(const x of[...(a.bw||[]),...(b.bw||[])]){const o=bm.get(x.id);if(!o||(x.u||0)>(o.u||0))bm.set(x.id,x);}
   const dA=(b.daysU||0)>(a.daysU||0)?b:a,sA=(b.settingsU||0)>(a.settingsU||0)?b:a;
   return {v:2,exercises:exs,days:dA.days,daysU:dA.daysU||0,settings:sA.settings,settingsU:sA.settingsU||0,deleted:del,
-    sessions:[...sm.values()].filter(x=>!(del.sessions[x.id]&&del.sessions[x.id]>=su(x))),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
+    sessions:[...sm.values()].filter(x=>!(del.sessions[x.id]&&del.sessions[x.id]>=su(x))),
+    bw:[...bm.values()].filter(x=>!(del.bw[x.id]&&del.bw[x.id]>=(x.u||0))),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const su=x=>x.u||x.end||x.start||0;
 // R mirrors what the account holds, in the same shape as S, rebuilt on every pull.
-let R=null,BUILTIN=null;
+let R=null,BUILTIN=null,BW_OK=true; // BW_OK: the bodyweights table exists (step-3 database update)
+// All rows of a query, 1,000 at a time in a stable order.
+async function fetchAll(make){
+  const out=[];
+  for(let i=0;;i+=1000){const{data,error}=await make().order("id").range(i,i+999);if(error)return{data:out,error};out.push(...data);if(data.length<1000)return{data:out,error:null};}
+}
 async function fetchRemote(){
   const q=r=>{if(r.error)throw r.error;return r.data;};
   if(!BUILTIN)BUILTIN=q(await sb.from("exercises_builtin").select("*"));
-  const [ux,st,ss]=await Promise.all([
-    sb.from("user_exercises").select("id,data,u,deleted").eq("user_id",UID),
+  const [ux,st,ss,bw]=await Promise.all([
+    fetchAll(()=>sb.from("user_exercises").select("id,data,u,deleted").eq("user_id",UID)),
     sb.from("user_state").select("days,days_u,settings,settings_u").eq("user_id",UID).maybeSingle(),
-    sb.from("sessions").select("id,data,u,deleted").eq("user_id",UID)]);
-  const del={sessions:{},exercises:{}},exercises={},sessions=[];
+    fetchAll(()=>sb.from("sessions").select("id,data,u,deleted").eq("user_id",UID)),
+    fetchAll(()=>sb.from("bodyweights").select("id,date,kg,u,deleted").eq("user_id",UID))]);
+  const del={sessions:{},exercises:{},bw:{}},exercises={},sessions=[],bws=[];
+  BW_OK=!bw.error;
+  for(const r of bw.data||[]){if(r.deleted)del.bw[r.id]=r.u;else bws.push({id:r.id,date:r.date,kg:Number(r.kg),u:r.u});}
   for(const b of BUILTIN)exercises[b.id]={id:b.id,name:b.name,cat:b.cat,p:b.p,s:b.s,link:b.link||"",custom:false,measure:b.measure||"reps"};
   for(const r of q(ux)){if(r.deleted)del.exercises[r.id]=r.u;else exercises[r.id]={...r.data,id:r.id,u:r.u};}
   for(const r of q(ss)){if(r.deleted)del.sessions[r.id]=r.u;else sessions.push({...r.data,id:r.id,u:r.u});}
   const state=q(st);
   // No plan saved yet counts as older than a fresh device's empty plan (-1), so that one is kept.
-  return {v:2,exercises,sessions,deleted:del,days:state?.days??null,daysU:state?state.days_u:-2,
+  return {v:2,exercises,sessions,bw:bws,deleted:del,days:state?.days??null,daysU:state?state.days_u:-2,
     settings:state?.settings??null,settingsU:state?state.settings_u:-2,updatedAt:0};
 }
-// Rows this device has that the account doesn't (or has an older version of).
+// Rows this device has that the account doesn't (or has an older version of). For each id at most one
+// row is sent: whichever of the live record and its deletion is newer. A deletion older than the
+// account's live copy is not sent (it would be refused anyway and look unsynced forever).
 function changes(){
   if(!R)return null;
-  const rs=new Map(R.sessions.map(x=>[x.id,su(x)])),c={sessions:[],exercises:[],state:null};
-  for(const s of S.sessions){const t=su(s);if(!rs.has(s.id)||t>rs.get(s.id))c.sessions.push({user_id:UID,id:s.id,date:s.date,data:s,u:t,deleted:false});}
-  for(const[id,t]of Object.entries(S.deleted.sessions))if((R.deleted.sessions[id]??-1)<t&&!(rs.get(id)>t))c.sessions.push({user_id:UID,id,date:today(),data:{},u:t,deleted:true});
-  for(const x of Object.values(S.exercises)){const r=R.exercises[x.id],t=x.u||0;if(!r||t>(r.u||0))c.exercises.push({user_id:UID,id:x.id,data:x,u:t,deleted:false});}
-  for(const[id,t]of Object.entries(S.deleted.exercises))if((R.deleted.exercises[id]??-1)<t)c.exercises.push({user_id:UID,id,data:{},u:t,deleted:true});
+  const pick=(m,row)=>{const o=m.get(row.id);if(!o||row.u>o.u||(row.u===o.u&&row.deleted))m.set(row.id,row);};
+  const rs=new Map(R.sessions.map(x=>[x.id,su(x)])),sm=new Map(),em=new Map(),bm=new Map();
+  for(const x of S.sessions){const t=su(x);if(!rs.has(x.id)||t>rs.get(x.id))pick(sm,{user_id:UID,id:x.id,date:x.date,data:x,u:t,deleted:false});}
+  for(const[id,t]of Object.entries(S.deleted.sessions))if((R.deleted.sessions[id]??-1)<t&&!(rs.get(id)>t))pick(sm,{user_id:UID,id,date:today(),data:{},u:t,deleted:true});
+  for(const x of Object.values(S.exercises)){const r=R.exercises[x.id],t=x.u||0;if(!r||t>(r.u||0))pick(em,{user_id:UID,id:x.id,data:x,u:t,deleted:false});}
+  for(const[id,t]of Object.entries(S.deleted.exercises))if((R.deleted.exercises[id]??-1)<t&&!((R.exercises[id]?.u||0)>t))pick(em,{user_id:UID,id,data:{},u:t,deleted:true});
+  if(BW_OK){
+    const rb=new Map((R.bw||[]).map(x=>[x.id,x.u||0]));
+    for(const x of S.bw||[])if(!rb.has(x.id)||(x.u||0)>rb.get(x.id))pick(bm,{user_id:UID,id:x.id,date:x.date,kg:x.kg,u:x.u||0,deleted:false});
+    for(const[id,t]of Object.entries(S.deleted.bw||{}))if((R.deleted.bw?.[id]??-1)<t&&!(rb.get(id)>t))pick(bm,{user_id:UID,id,date:today(),kg:null,u:t,deleted:true});
+  }
+  const c={sessions:[...sm.values()],exercises:[...em.values()],bw:[...bm.values()],state:null};
   if((S.daysU??0)>R.daysU||(S.settingsU??0)>R.settingsU)
     c.state={user_id:UID,days:S.days,days_u:Math.max(S.daysU||0,0),settings:S.settings||{},settings_u:Math.max(S.settingsU||0,0)};
   return c;
 }
-const nChanges=c=>c?c.sessions.length+c.exercises.length+(c.state?1:0):0;
+const nChanges=c=>c?c.sessions.length+c.exercises.length+c.bw.length+(c.state?1:0):0;
 async function upload(c){
   const q=r=>{if(r.error)throw r.error;};
-  if(c.sessions.length)q(await sb.from("sessions").upsert(c.sessions));
   if(c.exercises.length)q(await sb.from("user_exercises").upsert(c.exercises));
+  if(c.sessions.length)q(await sb.from("sessions").upsert(c.sessions));
+  if(c.bw.length)q(await sb.from("bodyweights").upsert(c.bw));
   if(c.state)q(await sb.from("user_state").upsert(c.state));
 }
 let pushTimer=null,localRev=0,syncing=false,pending=false;
 const HERE=IN_APP?"saved on phone":"saved here";
+let saveWarned=false;
+function store(){
+  return idb.put(SKEY(),S).then(()=>{saveWarned=false;},e=>{
+    setSync("wait","not saved on this device");reportError("storage",e);
+    if(!saveWarned){saveWarned=true;alert("Gym Log couldn't save on this device (is the storage full?).\n\nKeep the app open and tap Sync while online, or export a backup from the Exercises tab.");}
+  });
+}
 function save(){
   S.updatedAt=now();localRev++;
-  idb.put(SKEY(),S);
+  store();
   setSync("wait","saving…");
   pending=true;clearTimeout(pushTimer);pushTimer=setTimeout(push,1500);
 }
 async function push(){
   pending=false;const rev=localRev;
   try{
-    if(!R)R=await fetchRemote();
-    const c=changes();if(nChanges(c))await upload(c);
-    R=await fetchRemote();
+    R=await fetchRemote(); // compare with the account as it is now, not an older copy
+    const c=changes();if(nChanges(c)){await upload(c);R=await fetchRemote();}
     if(rev===localRev)adopt(mergeState(S,R));
     setSync("ok","synced");
   }catch(e){console.warn(e);setSync("wait",HERE);reportError("sync",e,"push");}
@@ -443,6 +535,7 @@ async function pull(){
   syncing=true;
   try{
     R=await fetchRemote();
+    const a2=document.activeElement;if(pending||(a2&&/INPUT|TEXTAREA|SELECT/.test(a2.tagName)))return; // started typing meanwhile
     adopt(mergeState(S,R));
     if(nChanges(changes()))push();else setSync("ok","synced");
   }catch(e){setSync("wait",HERE);reportError("sync",e,"pull");}
@@ -452,8 +545,9 @@ async function pull(){
 function adopt(next){
   if(same(next,S))return;
   const cid=cur?.id,draft=cur?._draft?cur:null;
-  S=next;idb.put(SKEY(),S);
-  if(draft){cur=draft;}else{cur=S.sessions.find(x=>x.id===cid)||null;if(!cur){openDay(curDay);renderAll();return;}}
+  S=next;store();
+  if(draft){openDay(curDay,workDate);renderAll();return;} // rebuilds from the new plan, or opens that day's saved workout
+  cur=S.sessions.find(x=>x.id===cid)||null;if(!cur){openDay(curDay);renderAll();return;}
   renderAll();
 }
 // The Sync button: pull, merge, push now, and say plainly when the account can't be reached.
@@ -475,9 +569,10 @@ async function load(){
   let local=null;
   try{local=await idb.get(SKEY());}catch(e){}
   try{R=await fetchRemote();}catch(e){console.warn(e);reportError("sync",e,"first load");}
-  if(local){local.deleted??={sessions:{},exercises:{}};local.daysU??=0;local.settingsU??=0;}
+  if(local){local.deleted??={sessions:{},exercises:{}};local.deleted.bw??={};local.bw??=[];local.daysU??=0;local.settingsU??=0;}
   S=R?mergeState(local||seedState(),R):(local||seedState());
-  await idb.put(SKEY(),S);
+  lastRev=Math.max(lastRev,maxRev(S));
+  await store();
   if(R&&!nChanges(changes()))setSync("ok","synced");else push();
   setInterval(pull,15000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull();});
@@ -523,6 +618,12 @@ function newEntry(exId,session){
 }
 
 /* ---------- UI state ---------- */
+/* Days: S.days maps a fixed day id ("A", "B", or "d…" for added days) to its exercise ids. Names and
+   order live in S.settings (dayNames, dayOrder) so a rename shows everywhere, past workouts included,
+   and a removed day's workouts keep their name. */
+const dayIds=()=>{const o=(S.settings?.dayOrder||[]).filter(id=>S.days[id]);return[...o,...Object.keys(S.days).filter(id=>!o.includes(id))];};
+const dayName=id=>S.settings?.dayNames?.[id]||`Day ${id}`;
+function setDayMeta(fn){S.settings={...(S.settings||{})};S.settings.dayNames={...(S.settings.dayNames||{})};fn(S.settings);S.settingsU=now();}
 let curDay="A",cur=null,selEx=null,reviewId=null,weekOff=0,period="week",metric="str",progEx=null,workDate=today();
 function openDay(d,date=workDate){
   curDay=d;workDate=date;
@@ -665,7 +766,7 @@ vWeek.base=vHeat.base=0x4a2a28;
 /* ---------- 1. workout column ---------- */
 const exListEl=document.getElementById("exList");
 function renderWork(){
-  document.getElementById("dayChips").innerHTML=Object.keys(S.days).map(d=>`<button class="chip ${d===curDay?"on":""}" data-day="${d}">Day ${d}</button>`).join("");
+  document.getElementById("dayChips").innerHTML=dayIds().map(d=>`<button class="chip ${d===curDay?"on":""}" data-day="${esc(d)}">${esc(dayName(d))}</button>`).join("");
   const wd=document.getElementById("workDate"),past=cur.date!==today();
   wd.value=cur.date;wd.max=today();document.getElementById("toToday").hidden=!past;
   // How far through today's workout: exercises ticked done out of everything in it.
@@ -692,6 +793,7 @@ function renderWork(){
         <input inputmode="decimal" data-f="reps" value="${esc(bare(l.reps))}" placeholder="${U.ph}">
         <input inputmode="numeric" data-f="sets" value="${esc(l.sets)}" placeholder="sets">
         ${m==="reps"?"<span></span>":`<button class="icon tm" data-act="time" title="Time this set">⏱</button>`}</div>`).join("")}
+      <div class="eff"><span>How hard?</span>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="effort" data-n="${n}" class="${int(e.effort)===n?"on":""}" aria-label="Effort ${n} of 10" aria-pressed="${int(e.effort)===n}">${n}</button>`).join("")}</div>
       <div class="ex-f"><button class="link" data-act="addline">+ line</button><input data-f="note" value="${esc(e.note)}" placeholder="How did it feel?"></div>
     </div>`;}).join("")||'<p class="muted">No exercises in this day yet. Tap “+ Add from full list” below, or pick exercises in the Exercises tab.</p>';
   workLooks();
@@ -715,7 +817,7 @@ document.getElementById("dayChips").addEventListener("click",e=>{const d=e.targe
 document.getElementById("workDate").addEventListener("change",e=>{
   const d=e.target.value;if(!d||d===cur.date)return;
   if(cur._draft){openDay(curDay,d);return;}
-  if(!confirm(`Move this Day ${cur.day} workout to ${fmt(d)}?`)){e.target.value=cur.date;return;}
+  if(!confirm(`Move this ${dayName(cur.day)} workout to ${fmt(d)}?`)){e.target.value=cur.date;return;}
   cur.date=d;workDate=d;touch();renderWork();
 });
 document.getElementById("toToday").addEventListener("click",()=>openDay(curDay,today()));
@@ -723,15 +825,17 @@ let stopwatch=null;
 exListEl.addEventListener("click",e=>{
   const card=e.target.closest(".ex");if(!card)return;const i=+card.dataset.i,en=cur.entries[i],act=e.target.closest("[data-act]")?.dataset.act;
   if(act==="sel"&&!e.target.closest("button")){selEx=selEx===i?null:i;renderWork();return;}
-  if(act==="link"){const x=ex(en.exId);if(x.link){window.GymLogApp?GymLogApp.openUrl(x.link):window.open(x.link,"_blank","noopener");}else setLink(x);return;}
+  if(act==="link"){const x=ex(en.exId),u=safeUrl(x.link);if(u){window.GymLogApp?GymLogApp.openUrl(u):window.open(u,"_blank","noopener");}else setLink(x);return;}
   if(act==="tick"){en.doneAt=en.doneAt?null:now();if(selEx===i)selEx=null;touch();renderWork();return;}
   if(act==="rm"){
-    if(!confirm(`Remove ${ex(en.exId).name} from Day ${cur.day}?`))return;
+    if(!confirm(`Remove ${ex(en.exId).name} from ${dayName(cur.day)}?`))return;
     // Removing from the workout also takes it out of that day's plan (the A/B/C marks in Exercises).
     cur.entries.splice(i,1);selEx=null;
     const list=S.days[cur.day]||[],k=list.indexOf(en.exId);if(k>=0){list.splice(k,1);S.daysU=now();}
     touch();renderWork();renderExercises();return;}
-  if(act==="addline"){const l=en.lines[en.lines.length-1]||{};en.lines.push({kg:l.kg||"",reps:l.reps||"",sets:l.sets||"",done:false});renderWork();return;}
+  // Effort 1-10 (10 = couldn't do another rep); tapping the chosen number again clears it.
+  if(act==="effort"){const n=+e.target.closest("[data-n]").dataset.n;en.effort=int(en.effort)===n?null:n;touch();renderWork();return;}
+  if(act==="addline"){const l=en.lines[en.lines.length-1]||{};en.lines.push({kg:l.kg||"",reps:l.reps||"",sets:l.sets||"",done:false});touch();renderWork();return;}
   const j=+e.target.closest(".ln")?.dataset.j;
 
   if(act==="time"){
@@ -750,11 +854,13 @@ exListEl.addEventListener("input",e=>{
 });
 function setLink(x){
   const v=prompt(`Paste a YouTube or Instagram link for ${x.name}:`,x.link||"");
-  if(v===null)return;x.link=v.trim();x.u=now();save();renderWork();renderExercises();
+  if(v===null)return;const u=v.trim()?safeUrl(v):"";
+  if(v.trim()&&!u){alert("That isn't a web link. Paste a link that starts with https://");return;}
+  x.link=u;x.u=now();save();renderWork();renderExercises();
 }
 document.getElementById("finish").addEventListener("click",()=>{
   if(cur._draft){alert("Nothing logged yet. Fill in at least one line first.");return;}
-  cur.end=Date.now();save();reviewId=cur.id;renderReview();showTab("c-review");
+  cur.end=Date.now();touch();reviewId=cur.id;renderReview();showTab("c-review");
 });
 
 /* ---------- picker (add from full list) ---------- */
@@ -762,9 +868,9 @@ const picker=document.getElementById("picker"),pickList=document.getElementById(
 function renderPicker(){
   const q=document.getElementById("pickSearch").value.toLowerCase(),inDay=new Set(cur.entries.map(e=>e.exId));
   pickList.innerHTML=CATS.map(c=>{const items=Object.values(S.exercises).filter(x=>x.cat===c&&x.name.toLowerCase().includes(q)&&!inDay.has(x.id));
-    return items.length?`<label class="l">${c}</label>`+items.map(x=>`<label class="pick"><input type="checkbox" value="${x.id}"><span style="flex:1">${esc(x.name)}</span><span class="muted">${x.p.map(k=>NAMES[k]).join(", ")}</span></label>`).join(""):"";}).join("")||'<p class="muted">Everything is already in today\'s workout.</p>';
+    return items.length?`<label class="l">${c}</label>`+items.map(x=>`<label class="pick"><input type="checkbox" value="${esc(x.id)}"><span style="flex:1">${esc(x.name)}</span><span class="muted">${x.p.map(k=>NAMES[k]).join(", ")}</span></label>`).join(""):"";}).join("")||'<p class="muted">Everything is already in today\'s workout.</p>';
 }
-document.getElementById("addFromList").onclick=()=>{document.getElementById("pickDay").textContent=curDay;document.getElementById("pickSearch").value="";renderPicker();picker.classList.add("open");};
+document.getElementById("addFromList").onclick=()=>{document.getElementById("pickDay").textContent=dayName(curDay);document.getElementById("pickSearch").value="";renderPicker();picker.classList.add("open");};
 document.getElementById("pickSearch").oninput=renderPicker;
 document.getElementById("pickClose").onclick=()=>picker.classList.remove("open");
 picker.addEventListener("click",e=>{if(e.target===picker)picker.classList.remove("open");});
@@ -793,7 +899,7 @@ function renderReview(){
   const vol=done.reduce((a,e)=>a+doneLines(e).reduce((b,l)=>b+lineVol(l),0),0);
   const mins=s.end?Math.round((s.end-s.start)/60000):null,prs=prsIn(s);
   const p=new Set(),sc=new Set();done.forEach(e=>{const x=ex(e.exId);if(x){x.p.forEach(k=>p.add(k));x.s.forEach(k=>sc.add(k));}});
-  el.innerHTML=`<div class="row"><b style="font-size:18px">Day ${s.day}</b><input type="date" class="datein" id="rvDate" value="${s.date}" max="${today()}"><span style="flex:1"></span>${mins!=null?`<span class="muted">${mins} min</span>`:""}</div>
+  el.innerHTML=`<div class="row"><b style="font-size:18px">${esc(dayName(s.day))}</b><input type="date" class="datein" id="rvDate" value="${esc(s.date)}" max="${today()}"><span style="flex:1"></span>${mins!=null?`<span class="muted">${mins} min</span>`:""}</div>
     <div class="stats"><div class="stat"><b>${done.length}</b><span>exercises</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${Math.round(vol).toLocaleString()}</b><span>kg volume</span></div></div>
     ${prs.length?prs.map(r=>`<div class="pr">🏆 New PR: ${esc(ex(r.exId)?.name)} ${r.now} (was ${r.was})</div>`).join(""):""}
     <label class="l">How was today? (1–10)</label>
@@ -803,7 +909,7 @@ function renderReview(){
     <label class="l">Muscles hit</label>
     <div class="chips">${[...p].map(k=>`<span class="chip p">${NAMES[k]}</span>`).join("")}${[...sc].filter(k=>!p.has(k)).map(k=>`<span class="chip s">${NAMES[k]}</span>`).join("")}</div>
     <label class="l">Exercises</label>
-    ${done.map(e=>`<div class="rv-ex"><b>${esc(ex(e.exId)?.name)}</b><div class="muted">${doneLines(e).map(l=>`${esc(l.kg||0)} kg × ${esc(l.reps)} × ${esc(l.sets)}`).join(" · ")}</div>${e.note?`<div>“${esc(e.note)}”</div>`:""}</div>`).join("")||'<p class="muted">No lines logged.</p>'}
+    ${done.map(e=>`<div class="rv-ex"><b>${esc(ex(e.exId)?.name)}</b>${int(e.effort)?` <span class="muted">· effort ${int(e.effort)}/10</span>`:""}<div class="muted">${doneLines(e).map(l=>`${esc(l.kg||0)} kg × ${esc(l.reps)} × ${esc(l.sets)}`).join(" · ")}</div>${e.note?`<div>“${esc(e.note)}”</div>`:""}</div>`).join("")||'<p class="muted">No lines logged.</p>'}
     <div class="row" style="margin-top:14px"><button class="btn" id="rvEdit">Edit workout</button><button class="btn danger" id="rvDel">Delete</button></div>`;
   el.querySelector("#rate").onclick=e=>{const n=+e.target.dataset.n;if(n){s.rating=n;s.u=now();save();renderReview();renderWeek();}};
   el.querySelector("#rvText").oninput=e=>{s.review=e.target.value;s.u=now();save();};
@@ -825,7 +931,7 @@ function renderWeek(){
   const missed=Object.keys(NAMES).filter(k=>!c[k]).length;
   document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${missed}</b><span>muscles not hit</span></div>`;
   document.getElementById("wkLog").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(a,i),k=ymd(d),list=ws.filter(s=>s.date===k);
-    return `<div class="day"><div class="d">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b></div><div class="sess">${list.map(s=>`<button data-id="${s.id}">Day ${s.day}${s.rating?` · ${s.rating}/10`:""} · ${s.entries.filter(e=>entryDone(e)).length} ex</button>`).join("")||'<span class="rest">rest</span>'}</div>${k<=today()?`<button class="addday" data-date="${k}" title="Log a workout on this day">+</button>`:""}</div>`;}).join("");
+    return `<div class="day"><div class="d">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b></div><div class="sess">${list.map(s=>`<button data-id="${esc(s.id)}">${esc(dayName(s.day))}${int(s.rating)?` · ${int(s.rating)}/10`:""} · ${s.entries.filter(e=>entryDone(e)).length} ex</button>`).join("")||'<span class="rest">rest</span>'}</div>${k<=today()?`<button class="addday" data-date="${k}" title="Log a workout on this day">+</button>`:""}</div>`;}).join("");
 }
 document.getElementById("wkPrev").onclick=()=>{weekOff--;renderWeek();};
 document.getElementById("wkNext").onclick=()=>{if(weekOff<0){weekOff++;renderWeek();}};
@@ -847,7 +953,32 @@ function heatScores(){
 }
 function heatColor(t){const st=[[0x4a,0x2a,0x28],[0xc4,0x3a,0x2a],[0xff,0x6a,0x1f],[0xff,0xd0,0x4d]],f=t*(st.length-1),i=Math.min(st.length-2,Math.floor(f)),u=f-i;
   return "#"+st[i].map((v,j)=>pad2(Math.round(v+(st[i+1][j]-v)*u).toString(16))).join("");}
+// Bodyweight: last weight, change over a week, the last 8 weeks as a small line, log today's, history.
+function renderBodyweight(){
+  const el=document.getElementById("bwCard"),list=[...(S.bw||[])].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const last=list.at(-1),prev=list.filter(x=>x.date<=ymd(addDays(new Date(),-7))).at(-1),pts=list.filter(x=>x.date>=ymd(addDays(new Date(),-56)));
+  let spark="";
+  if(pts.length>1){const lo=Math.min(...pts.map(p=>p.kg)),hi=Math.max(...pts.map(p=>p.kg)),t0=parse(pts[0].date),span=Math.max(1,parse(pts.at(-1).date)-t0);
+    spark=`<svg class="spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--secondary)" stroke-width="2" points="${
+      pts.map(p=>`${((parse(p.date)-t0)/span*116+2).toFixed(1)},${(38-(hi===lo?18:(p.kg-lo)/(hi-lo)*34)).toFixed(1)}`).join(" ")}"/></svg>`;}
+  const d=last&&prev?Math.round((last.kg-prev.kg)*10)/10:null;
+  el.innerHTML=`<div class="bw"><div><small>BODYWEIGHT</small><b>${last?`${last.kg} kg`:"–"}</b><span>${last?(d==null?fmt(last.date):`${d>0?"+":d<0?"−":"±"}${Math.abs(d)} kg this week`):"Log your weight to track it"}</span></div>${spark}</div>
+    <div class="row" id="bwRow" style="margin-top:8px"><button class="btn" id="bwAdd">+ Log today's weight</button></div>
+    <details><summary>History</summary>${list.slice().reverse().slice(0,60).map(x=>`<div class="lst"><span class="nm">${fmt(x.date)}</span><b>${x.kg} kg</b><button class="icon" data-bwdel="${esc(x.id)}" aria-label="Delete the ${fmt(x.date)} entry">✕</button></div>`).join("")||'<p class="muted">No entries yet.</p>'}</details>`;
+  el.querySelector("#bwAdd").onclick=()=>{
+    const row=el.querySelector("#bwRow");
+    row.innerHTML=`<input class="field" id="bwIn" inputmode="decimal" placeholder="kg" value="${last?last.kg:""}" style="max-width:120px" aria-label="Today's weight in kg"><button class="btn main" id="bwSave">Save</button><button class="btn" id="bwCancel">Cancel</button>`;
+    const inp=row.querySelector("#bwIn");inp.focus();inp.select();
+    const go=()=>{const kg=parseFloat(inp.value.replace(",","."));if(!(kg>=25&&kg<=350)){alert("Type your weight in kg, between 25 and 350.");return;}logWeight(Math.round(kg*10)/10);renderBodyweight();};
+    row.querySelector("#bwSave").onclick=go;inp.onkeydown=e=>{if(e.key==="Enter")go();};
+    row.querySelector("#bwCancel").onclick=renderBodyweight;
+  };
+  el.onclick=e=>{const id=e.target.dataset.bwdel;if(!id)return;const x=S.bw.find(b=>b.id===id);
+    if(!x||!confirm(`Delete the ${fmt(x.date)} weight (${x.kg} kg)?`))return;
+    S.bw=S.bw.filter(b=>b.id!==id);S.deleted.bw[id]=now();save();renderBodyweight();};
+}
 function renderProgress(){
+  renderBodyweight();
   document.getElementById("periodChips").innerHTML=PERIODS.map(([k,l])=>`<button class="chip ${k===period?"on":""}" data-p="${k}">${l}</button>`).join("");
   const sc=heatScores(),mx=Math.max(0,...Object.values(sc));
   document.getElementById("heatMax").textContent=mx?`more (${Math.round(mx)} sets)`:"more";
@@ -856,7 +987,7 @@ function renderProgress(){
   if(!logged.includes(progEx))progEx=logged[0]||null;
   document.getElementById("progEx").innerHTML=logged.length?logged.map(id=>`<option value="${id}" ${id===progEx?"selected":""}>${esc(ex(id).name)}</option>`).join(""):"<option>No logged exercises yet</option>";
   const timedEx=progEx&&measureOf(ex(progEx))!=="reps";
-  document.getElementById("metricChips").innerHTML=[["str","Strength"],["kg","Top weight"],["vol","Volume"],["reps",timedEx?"Best time":"Best reps"]].map(([k,l])=>`<button class="chip ${k===metric?"on":""}" data-m="${k}">${l}</button>`).join("");
+  document.getElementById("metricChips").innerHTML=[["str","Strength"],["kg","Top weight"],["vol","Volume"],["reps",timedEx?"Best time":"Best reps"],["eff","Effort"]].map(([k,l])=>`<button class="chip ${k===metric?"on":""}" data-m="${k}">${l}</button>`).join("");
   drawChart();
   const best={};sessionsSorted().forEach(s=>s.entries.forEach(e=>{const b=bestSet(e);if(b&&ex(e.exId)&&(!best[e.exId]||b.score>best[e.exId].score))best[e.exId]={...b,date:s.date};}));
   document.getElementById("prList").innerHTML=Object.entries(best).sort((a,b)=>b[1].kg-a[1].kg||b[1].score-a[1].score).map(([id,b])=>`<div class="lst"><span class="nm">${esc(ex(id).name)}</span><b>${setText(b)}</b><span class="muted">${fmt(b.date)}</span></div>`).join("")||'<p class="muted">Your best lifts will show up here.</p>';
@@ -877,10 +1008,11 @@ function drawChart(){
   const svg=document.getElementById("chartSvg"),tip=document.getElementById("chartTip"),tbl=document.getElementById("chartTable");
   const W=Math.max(280,svg.clientWidth||340),H=200,L=36,R=12,T=12,B=26;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
   const cutoff={day:ymd(addDays(new Date(),-30)),week:ymd(addDays(new Date(),-7*12)),month:ymd(addDays(new Date(),-365)),year:"0000",all:"0000"}[period];
-  const b={},src={};
+  const b={},src={},eff={};
   sessionsSorted().filter(s=>s.date>=cutoff).forEach(s=>s.entries.filter(e=>e.exId===progEx).forEach(e=>{
     const ls=doneLines(e);if(!ls.length)return;const k=period==="all"?s.date+"#"+s.id:bucketKey(s.date);
     const bs=bestSet(e);
+    if(metric==="eff"){const v=int(e.effort);if(!v)return;(eff[k]??=[]).push(v);(src[k]??=[]).push(s.date);b[k]=eff[k].reduce((a,c)=>a+c,0)/eff[k].length;return;}
     const v=metric==="str"?(bs?Math.round(bs.score*10)/10:0):metric==="kg"?entryMaxKg(e):metric==="vol"?ls.reduce((a,l)=>a+lineVol(l),0)
       :Math.max(0,...ls.map(l=>isTime(l.reps)?secsOf(l.reps):num(l.reps)||0));
     if(metric==="vol"){b[k]=(b[k]||0)+v;(src[k]??=[]).push(s.date);}
@@ -889,10 +1021,10 @@ function drawChart(){
   const from=k=>{const x=src[k];if(!x)return"";if(Array.isArray(x))return[...new Set(x)].map(d=>fmt(d)).join(", ");return `${fmt(x.date)}${x.set?" · "+x.set:""}`;};
   const pts=Object.keys(b).sort().map(k=>({k:k.split("#")[0],v:b[k],from:from(k)}));
   const tm=measureOf(ex(progEx))!=="reps";
-  const unit=metric==="reps"?(tm?"s":"reps"):metric==="str"?(tm?"s":"score"):"kg";
+  const unit=metric==="eff"?"effort (1–10)":metric==="reps"?(tm?"s":"reps"):metric==="str"?(tm?"s":"score"):"kg";
   tbl.innerHTML=`<tr><th>${period==="all"?"Session":"Period"}</th><th>${unit}</th><th>Workout</th></tr>`+pts.map(p=>`<tr><td>${bucketLabel(p.k)}</td><td>${Math.round(p.v*10)/10}</td><td>${esc(p.from)}</td></tr>`).join("");
   if(!pts.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="axis" style="font-size:12px">No data for this exercise in this period yet</text>`;tip.style.display="none";return;}
-  const max=Math.max(...pts.map(p=>p.v))||1,step=Math.pow(10,Math.floor(Math.log10(max/4)))||1,nice=[1,2,2.5,5,10].map(m=>m*step).find(s=>max/s<=4)||step*10,top=Math.ceil(max/nice)*nice||1;
+  const max=Math.max(...pts.map(p=>p.v))||1,step=Math.pow(10,Math.floor(Math.log10(max/4)))||1,nice=[1,2,2.5,5,10].map(m=>m*step).find(s=>max/s<=4)||step*10,top=metric==="eff"?10:(Math.ceil(max/nice)*nice||1);
   const x=i=>pts.length===1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1),y=v=>T+(H-T-B)*(1-v/top);
   let g="";for(let v=0;v<=top+1e-9;v+=nice)g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L-6}" y="${y(v)+3}" text-anchor="end">${Math.round(v)}</text>`;
   const lab=[0,Math.floor((pts.length-1)/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
@@ -923,7 +1055,7 @@ function renderForm(){
     <label class="l">Form video link (YouTube / Instagram)</label>
     <input class="field" id="fLink" placeholder="https://…" value="${esc(x?.link||"")}">
     <label class="l">Put in day</label>
-    <div class="row">${Object.keys(S.days).map(d=>`<label class="muted"><input type="checkbox" data-d="${d}" ${x&&S.days[d].includes(x.id)?"checked":""}> ${d}</label>`).join("")}</div>
+    <div class="row" style="flex-wrap:wrap">${dayIds().map(d=>`<label class="muted"><input type="checkbox" data-d="${esc(d)}" ${x&&S.days[d].includes(x.id)?"checked":""}> ${esc(dayName(d))}</label>`).join("")}</div>
     <div class="row" style="margin-top:12px"><button class="btn main" id="fSave">${x?"Save changes":"Add exercise"}</button>${x?'<button class="btn" id="fCancel">Cancel</button>':""}${x&&x.custom?'<button class="btn danger" id="fDel">Delete</button>':""}</div>`;
   const f=document.getElementById("exForm");
   f.querySelector("#fMus").onclick=e=>{const k=e.target.dataset.k;if(!k)return;
@@ -931,10 +1063,11 @@ function renderForm(){
     e.target.className=form.p.includes(k)?"p":form.s.includes(k)?"s":"";};
   f.querySelector("#fSave").onclick=()=>{
     const name=f.querySelector("#fName").value.trim();if(!name){alert("Give it a name.");return;}
+    const rawLink=f.querySelector("#fLink").value.trim();if(rawLink&&!safeUrl(rawLink)){alert("The video link isn't a web link. Paste one that starts with https://");return;}
     if(!form.p.length){alert("Pick at least one main muscle.");return;}
     let id=editId;
     if(!id){id=slug(name);if(S.exercises[id]){alert("That exercise already exists.");return;}S.exercises[id]={id,custom:true};}
-    Object.assign(S.exercises[id],{name,cat:f.querySelector("#fCat").value,p:[...form.p],s:[...form.s],link:f.querySelector("#fLink").value.trim(),measure:f.querySelector("#fMeasure").value,u:now()});S.daysU=now();
+    Object.assign(S.exercises[id],{name,cat:f.querySelector("#fCat").value,p:[...form.p],s:[...form.s],link:safeUrl(rawLink),measure:f.querySelector("#fMeasure").value,u:now()});S.daysU=now();
     f.querySelectorAll("[data-d]").forEach(c=>{const d=c.dataset.d,list=S.days[d],has=list.includes(id);if(c.checked&&!has)list.push(id);if(!c.checked&&has)list.splice(list.indexOf(id),1);});
     editId=null;form={p:[],s:[]};save();renderAll();
   };
@@ -942,11 +1075,59 @@ function renderForm(){
   f.querySelector("#fDel")?.addEventListener("click",()=>{if(!confirm("Delete this exercise? Past logs keep its numbers but it won't show by name."))return;
     delete S.exercises[editId];S.deleted.exercises[editId]=now();S.daysU=now();for(const d in S.days)S.days[d]=S.days[d].filter(v=>v!==editId);editId=null;form={p:[],s:[]};save();renderAll();});
 }
+// "Your days": rename (type), reorder (drag ≡, or arrow keys on it), remove (✕), add.
+const daysEd=document.getElementById("daysEd");
+function renderDaysEditor(){
+  const ids=dayIds();
+  daysEd.innerHTML=`<label class="l" style="margin-top:0">Your days</label>${ids.map(id=>`<div class="dayrow" data-id="${esc(id)}">
+      <button class="grip" aria-label="Move ${esc(dayName(id))}: drag, or use the arrow keys">≡</button>
+      <input class="field dname" value="${esc(dayName(id))}" maxlength="24" aria-label="Name of ${esc(dayName(id))}">
+      <span class="cnt">${S.days[id].length} exercise${S.days[id].length===1?"":"s"}</span>
+      <button class="icon" data-act="rmday" aria-label="Remove ${esc(dayName(id))}" ${ids.length<2?"disabled":""}>✕</button></div>`).join("")}
+    <button class="adddaybtn" id="addDayBtn">+ Add a day</button>`;
+}
+function daysChanged(){save();renderDaysEditor();renderWork();renderForm();renderExercises();refreshDerived();}
+function moveDay(id,to){const ids=dayIds().filter(x=>x!==id);ids.splice(Math.max(0,Math.min(to,ids.length)),0,id);setDayMeta(st=>st.dayOrder=ids);daysChanged();}
+daysEd.addEventListener("change",e=>{
+  const row=e.target.closest(".dayrow");if(!row||!e.target.classList.contains("dname"))return;
+  const id=row.dataset.id,v=e.target.value.trim().slice(0,24);
+  setDayMeta(st=>{if(v)st.dayNames[id]=v;else delete st.dayNames[id];});daysChanged();
+});
+daysEd.addEventListener("click",e=>{
+  if(e.target.id==="addDayBtn"){
+    const used=new Set([...Object.keys(S.days),...Object.keys(S.settings?.dayNames||{})]);
+    const id=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(l=>!used.has(l))||"d"+Date.now().toString(36);
+    S.days={...S.days,[id]:[]};S.daysU=now();setDayMeta(st=>{st.dayOrder=[...dayIds().filter(x=>x!==id),id];st.dayNames[id]=`Day ${id}`;});
+    daysChanged();daysEd.querySelector(`.dayrow[data-id="${CSS.escape(id)}"] .dname`)?.select();return;
+  }
+  const b=e.target.closest('[data-act="rmday"]');if(!b)return;
+  const id=b.closest(".dayrow").dataset.id;if(dayIds().length<2)return;
+  if(!confirm(`Remove ${dayName(id)}?\n\nIts exercises stay in your list, and past workouts keep the name "${dayName(id)}".`))return;
+  const name=dayName(id),{[id]:gone,...rest}=S.days;S.days=rest;S.daysU=now();
+  setDayMeta(st=>{st.dayNames[id]=name;st.dayOrder=dayIds().filter(x=>x!==id);});
+  if(curDay===id)openDay(dayIds()[0]);
+  daysChanged();
+});
+daysEd.addEventListener("keydown",e=>{
+  const g=e.target.closest(".grip");if(!g||!["ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();
+  const id=g.closest(".dayrow").dataset.id,i=dayIds().indexOf(id);moveDay(id,i+(e.key==="ArrowUp"?-1:1));
+  daysEd.querySelector(`.dayrow[data-id="${CSS.escape(id)}"] .grip`)?.focus();
+});
+let dragDay=null;
+daysEd.addEventListener("pointerdown",e=>{const g=e.target.closest(".grip");if(!g)return;const row=g.closest(".dayrow");
+  dragDay={row,id:row.dataset.id,y0:e.clientY};g.setPointerCapture(e.pointerId);row.classList.add("dragging");e.preventDefault();});
+daysEd.addEventListener("pointermove",e=>{if(dragDay)dragDay.row.style.transform=`translateY(${e.clientY-dragDay.y0}px)`;});
+const endDrag=e=>{if(!dragDay)return;const{row,id}=dragDay;dragDay=null;row.classList.remove("dragging");row.style.transform="";
+  if(e.type!=="pointerup")return;
+  const others=[...daysEd.querySelectorAll(".dayrow")].filter(r=>r!==row);
+  const to=others.filter(r=>{const b=r.getBoundingClientRect();return b.top+b.height/2<e.clientY;}).length;
+  if(to!==dayIds().indexOf(id))moveDay(id,to);};
+daysEd.addEventListener("pointerup",endDrag);daysEd.addEventListener("pointercancel",endDrag);
 function renderExercises(){
   const q=document.getElementById("exSearch").value.toLowerCase();
   document.getElementById("allEx").innerHTML=Object.values(S.exercises).filter(x=>x.name.toLowerCase().includes(q)).sort((a,b)=>CATS.indexOf(a.cat)-CATS.indexOf(b.cat)||a.name.localeCompare(b.name)).map(x=>
-    `<div class="lst" data-id="${x.id}"><span class="nm">${esc(x.name)}<small>${x.cat}${x.link?" · 🔗 link set":""}</small></span>
-     ${Object.keys(S.days).map(d=>`<button class="dd ${S.days[d].includes(x.id)?"on":""}" data-d="${d}">${d}</button>`).join("")}
+    `<div class="lst" data-id="${esc(x.id)}"><span class="nm">${esc(x.name)}<small>${esc(x.cat)}${x.link?" · 🔗 link set":""}</small></span>
+     ${dayIds().map(d=>`<button class="dd ${S.days[d].includes(x.id)?"on":""}" data-d="${esc(d)}" title="${esc(dayName(d))}">${esc(dayName(d))}</button>`).join("")}
      <button class="icon" data-act="edit" title="Edit, add link">✎</button></div>`).join("");
 }
 document.getElementById("exSearch").oninput=renderExercises;
@@ -997,9 +1178,7 @@ function showSignIn(problem){
     <div class="grow"></div><div class="credit">${CREDIT}</div>`;
   gateCard.querySelector("#gSign").onclick=googleSignIn;
   // The slowly turning body tells people what the app is before they sign in.
-  const v=new Viewer(gateCard.querySelector("#heroV"));
-  v.set(k=>({c:["chest","quads","lats","abs","glutes","front-delts","biceps","upper-back"].includes(k)?"#ff4d3d":"#ffb23d",e:.25}));
-  v.init().then(()=>{if(v.ctl){v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.4;}});
+  heroBody(gateCard.querySelector("#heroV"));
 }
 function showNotInvited(){
   // Supabase refuses the sign-up without telling the page which Gmail was used, so the
@@ -1010,26 +1189,165 @@ function showNotInvited(){
     <div class="note">Send Ali the Gmail address you want to use. Once he adds you, sign in again.</div>`;
   gateCard.querySelector("#gOther").onclick=googleSignIn;
 }
-function showConsent(){
+// Sign-up step 1: one tick for the Terms of Service (everything is explained on the terms page).
+function showTerms(){
   return new Promise(done=>{
-    gateCard.innerHTML=`<h1>Before you start</h1>
-      <div class="note strong">Gym Log stores your name and Gmail address, and the workouts you log: exercises, weights, reps, sets, times, ratings and notes. Only you and Ali can see them. Your data is kept on Supabase's servers (currently in Japan).</div>
-      <label class="check"><input type="checkbox" id="cReq"><span>I agree to Gym Log storing my workouts<small>Required</small></span></label>
-      <label class="check"><input type="checkbox" id="cRes"><span>Let Ali use my workouts, without my name, for research and machine learning<small>Optional. You can change this any time in Account.</small></span></label>
-      <a class="link" href="privacy.html" target="_blank" rel="noopener" style="align-self:flex-start;font-size:15px">Read the full privacy notice ›</a>
+    gateCard.innerHTML=`<h1>Welcome to Gym Log</h1><p class="pitch">Log it, see it, grow it.</p>
+      <div class="viewer" id="heroV"></div>
       <div class="grow"></div>
+      <label class="check"><input type="checkbox" id="cReq"><span>I agree to the <a class="link" href="terms.html" target="_blank" rel="noopener" style="padding:0;font-size:inherit">Terms of Service</a></span></label>
       <p class="muted" id="cMsg" role="status"></p>
       <button class="gbtn" id="cGo" disabled>Continue</button>`;
-    const req=gateCard.querySelector("#cReq"),res=gateCard.querySelector("#cRes"),go=gateCard.querySelector("#cGo"),msg=gateCard.querySelector("#cMsg");
+    heroBody(gateCard.querySelector("#heroV"));
+    const req=gateCard.querySelector("#cReq"),go=gateCard.querySelector("#cGo"),msg=gateCard.querySelector("#cMsg");
     req.onchange=()=>{go.disabled=!req.checked;};
     go.onclick=async()=>{
       go.disabled=true;msg.textContent="Saving…";
-      const t=new Date().toISOString();
-      try{await saveProfile({consent_version:CONSENT_V,consent_at:t,research_consent:res.checked,research_consent_at:res.checked?t:null});done();}
+      const t=new Date().toISOString(),first=!ME.consent_version;
+      // Research use is part of the terms; someone who turned it off on the web keeps it off.
+      const patch={consent_version:CONSENT_V,consent_at:t};
+      if(first||ME.research_consent)Object.assign(patch,{research_consent:true,research_consent_at:ME.research_consent_at||t});
+      try{await saveProfile(patch);done();}
       catch(e){console.warn(e);msg.textContent="Couldn't save that. Check your internet connection and tap Continue again.";go.disabled=false;}
     };
   });
 }
+function heroBody(el){
+  const v=new Viewer(el);
+  v.set(k=>({c:["chest","quads","lats","abs","glutes","front-delts","biceps","upper-back"].includes(k)?"#ff4d3d":"#ffb23d",e:.25}));
+  v.init().then(()=>{if(v.ctl){v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.4;}});
+}
+
+/* ---------- profile: BMI, BMR, maintenance calories, protein ----------
+   Activity level comes from two numbers anyone can check: steps a day and workouts a week
+   (45 minutes or more). Each answer is a band 0-4; the two are added and looked up in LEVELS.
+   After 4 weeks of logging, workouts a week comes from the person's own log instead. */
+const STEP_BANDS=["Under 5k","5–7.5k","7.5–10k","10–12.5k","12.5k+"];
+const WORKOUT_BANDS=["0","1–2","3–4","5–6","7+"];
+const YEARS=["Under 1","1–2","3–5","5+"];
+const GOALS={"Build muscle":[1.6,2.2],"Get stronger":[1.6,2.2],"Lose fat":[1.8,2.4],"Stay fit":[1.2,1.6]};
+const LEVELS=[[1,"Desk job",1.2],[3,"Light",1.375],[5,"Moderate",1.55],[7,"Very active",1.725],[8,"Athlete",1.9]];
+const levelOf=score=>LEVELS.find(l=>score<=l[0]);
+const profileDone=p=>!!(p&&p.profile_at&&p.sex&&p.birth_year&&p.height_cm&&p.steps_band!=null&&p.workouts_band!=null&&p.goal);
+const latestWeight=()=>[...(S?.bw||[])].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.u||0)-(b.u||0)).at(-1)||null;
+// Workouts a week from the log once there are 4 weeks of history (sessions in the last 28 days ÷ 4).
+function loggedWorkoutBand(){
+  if(!S?.sessions?.length)return null;
+  const first=sessionsSorted()[0].date,from=ymd(addDays(new Date(),-27));
+  if(first>from)return null;
+  const perWeek=S.sessions.filter(s=>s.date>=from&&s.entries.some(e=>entryDone(e))).length/4;
+  return perWeek<1?0:perWeek<=2?1:perWeek<=4?2:perWeek<=6?3:4;
+}
+function numbers(p=ME){
+  const w=latestWeight()?.kg,h=Number(p.height_cm),age=new Date().getFullYear()-p.birth_year;
+  const wb=loggedWorkoutBand(),band=wb??p.workouts_band,lvl=levelOf((p.steps_band||0)+(band||0));
+  const out={age,h,w,band,fromLog:wb!=null,lvl};
+  if(!w||!h)return out;
+  out.bmi=w/((h/100)**2);
+  out.bmr=10*w+6.25*h-5*age+(p.sex==="female"?-161:5);
+  out.tdee=out.bmr*lvl[2];
+  const g=GOALS[p.goal]||GOALS["Stay fit"];out.prot=[w*g[0],w*g[1]];
+  return out;
+}
+const n0=v=>Math.round(v).toLocaleString();
+function bmiWord(b){return b<18.5?"below the healthy range":b<25?"healthy range 18.5–24.9":b<30?"above the healthy range":"well above the healthy range";}
+// How each number was worked out, filled in with the person's own numbers (shown on press and hold).
+function formula(key,n,p=ME){
+  const sx=p.sex==="female";
+  return {
+    bmi:["How BMI is worked out",`weight ÷ height²<br>= ${n.w} ÷ ${(n.h/100).toFixed(2)}²<br>= <b>${n.bmi.toFixed(1)}</b>`,"18.5–24.9 is the healthy range. BMI doesn't know muscle from fat, so lifters often read high."],
+    bmr:["How BMR is worked out",`Mifflin–St Jeor (${sx?"women":"men"}):<br>10 × weight + 6.25 × height − 5 × age ${sx?"− 161":"+ 5"}<br>= 10 × ${n.w} + 6.25 × ${n.h} − 5 × ${n.age} ${sx?"− 161":"+ 5"}<br>= <b>${n0(n.bmr)} kcal a day</b>`,"Calories your body burns at rest."],
+    tdee:["How maintenance is worked out",`BMR × activity level<br>= ${n0(n.bmr)} × ${n.lvl[2]} (${n.lvl[1]})<br>= <b>${n0(n.tdee)} kcal a day</b>`,`Activity: steps ${STEP_BANDS[p.steps_band]} a day + ${WORKOUT_BANDS[n.band]} workouts a week${n.fromLog?" (from your log)":""}.`],
+    prot:["How protein is worked out",`${p.goal}: ${(GOALS[p.goal]||GOALS["Stay fit"]).join("–")} g per kg of bodyweight<br>= ${n.w} kg × ${(GOALS[p.goal]||GOALS["Stay fit"]).join("–")}<br>= <b>${n0(n.prot[0])}–${n0(n.prot[1])} g a day</b> (${n0(n.prot[0]*7)}–${n0(n.prot[1]*7)} g a week)`,"Spread it over your meals."]
+  }[key];
+}
+// The profile form, used at sign-up (step 2) and for Edit in My profile.
+function profileForm(host,{title,button,onDone}){
+  const p=ME,w=latestWeight()?.kg??"";
+  const f={sex:p.sex||null,steps:p.steps_band??null,work:p.workouts_band??null,years:p.years_training||null,goal:p.goal||null};
+  const chips=(k,opts,vals)=>opts.map((o,i)=>`<button type="button" class="chip ${f[k]===(vals?vals[i]:i)?"on":""}" data-k="${k}" data-v="${vals?vals[i]:i}">${o}</button>`).join("");
+  host.innerHTML=`${title?`<h1>${title}</h1><p class="pitch">This sets up your numbers: BMI, calories and protein.</p>`:""}
+    <label class="l" for="pfName">Name</label><input class="field" id="pfName" value="${esc(p.name||"")}" autocomplete="name">
+    <div class="row" style="align-items:flex-end;gap:12px">
+      <div style="width:96px"><label class="l" for="pfAge">Age</label><input class="field" id="pfAge" inputmode="numeric" value="${p.birth_year?new Date().getFullYear()-p.birth_year:""}"></div>
+      <div><label class="l">Sex</label><div class="chips" data-g="sex">${chips("sex",["Male","Female"],["male","female"])}</div></div></div>
+    <div class="row" style="gap:12px">
+      <div style="flex:1"><label class="l" for="pfH">Height (cm)</label><input class="field" id="pfH" inputmode="decimal" value="${p.height_cm??""}"></div>
+      <div style="flex:1"><label class="l" for="pfW">Weight (kg)</label><input class="field" id="pfW" inputmode="decimal" value="${w}"></div></div>
+    <label class="l">Steps a day <span class="muted">(your phone's step counter shows this)</span></label><div class="chips" data-g="steps">${chips("steps",STEP_BANDS)}</div>
+    <label class="l">Workouts a week <span class="muted">(45 minutes or more)</span></label><div class="chips" data-g="work">${chips("work",WORKOUT_BANDS)}</div>
+    <div class="note" id="pfLvl" style="margin-top:10px"></div>
+    <label class="l">Years training</label><div class="chips" data-g="years">${chips("years",YEARS,YEARS)}</div>
+    <label class="l">Main goal</label><div class="chips" data-g="goal">${chips("goal",Object.keys(GOALS),Object.keys(GOALS))}</div>
+    <p class="muted" id="pfMsg" role="status" style="min-height:20px"></p>
+    <button class="gbtn" id="pfGo">${button}</button>`;
+  const $=id=>host.querySelector(id),lvl=()=>{const el=$("#pfLvl");if(f.steps==null||f.work==null){el.textContent="Pick both to see your activity level.";return;}
+    const l=levelOf(f.steps+f.work);el.innerHTML=`Activity level: <b>${l[1]}</b> · BMR × ${l[2]}`;};
+  host.querySelectorAll(".chips[data-g]").forEach(g=>g.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    const k=b.dataset.k,v=["steps","work"].includes(k)?+b.dataset.v:b.dataset.v;f[k]=v;
+    g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));lvl();});
+  lvl();
+  $("#pfGo").onclick=async()=>{
+    const age=parseInt($("#pfAge").value,10),h=parseFloat($("#pfH").value.replace(",",".")),wk=parseFloat($("#pfW").value.replace(",",".")),msg=$("#pfMsg");
+    const miss=[!$("#pfName").value.trim()&&"name",!(age>=13&&age<=100)&&"age (13–100)",!f.sex&&"sex",!(h>=100&&h<=250)&&"height in cm",
+      !(wk>=25&&wk<=350)&&"weight in kg",f.steps==null&&"steps a day",f.work==null&&"workouts a week",!f.years&&"years training",!f.goal&&"main goal"].filter(Boolean);
+    if(miss.length){msg.textContent="Please add: "+miss.join(", ")+".";return;}
+    $("#pfGo").disabled=true;msg.textContent="Saving…";
+    try{
+      await saveProfile({name:$("#pfName").value.trim(),birth_year:new Date().getFullYear()-age,sex:f.sex,height_cm:h,steps_band:f.steps,
+        workouts_band:f.work,years_training:f.years,goal:f.goal,profile_at:ME.profile_at||new Date().toISOString()});
+      if(wk!==latestWeight()?.kg)await logWeight(wk);
+      acctBtn.textContent=initials();onDone();
+    }catch(e){console.warn(e);msg.textContent="Couldn't save that. Check your internet connection and try again.";$("#pfGo").disabled=false;}
+  };
+}
+// A bodyweight entry for today: into the local copy when the app is running, straight to the account at sign-up.
+async function logWeight(kg){
+  const rec={id:"bw"+Date.now(),date:today(),kg,u:now()};
+  if(S){ // one weight per day: an earlier entry from today is replaced (and deleted everywhere)
+    for(const x of S.bw||[])if(x.date===rec.date)S.deleted.bw[x.id]=now();
+    S.bw=[...(S.bw||[]).filter(x=>x.date!==rec.date),rec];
+    save();return;}
+  const{error}=await sb.from("bodyweights").upsert({user_id:UID,...rec});if(error)throw error;
+}
+function showProfile(){
+  return new Promise(done=>profileForm(gateCard,{title:"Your profile",button:"Continue",onDone:done}));
+}
+// My profile, inside the Account panel: the four numbers (press and hold for the formula), details, Edit.
+function renderMyProfile(){
+  const p=ME,n=numbers(),w=latestWeight();
+  const tile=(k,label,val,sub,cls="")=>`<button class="mp ${cls}" data-f="${k}" aria-label="${label}: ${val}. Press and hold to see how it's worked out."><small>${label}</small><b>${val}</b><span>${sub}</span></button>`;
+  acctEl.innerHTML=`<div class="row" style="margin-bottom:8px"><button class="icon" id="mpBack" aria-label="Back to Account">‹</button><b style="flex:1;font-size:16px">My profile</b><button class="link" id="mpEdit">Edit</button></div>
+    <p class="muted" style="margin:0 0 10px">${esc(p.name||"")} · ${n.age} · ${p.sex==="female"?"Female":"Male"} · ${p.height_cm} cm${w?` · ${w.kg} kg`:""}</p>
+    ${n.bmi?`<div class="mpg">${tile("bmi","BMI",n.bmi.toFixed(1),bmiWord(n.bmi),n.bmi>=18.5&&n.bmi<25?"good":"")}${tile("bmr","BMR",n0(n.bmr),"kcal a day at rest")}
+      ${tile("tdee","Maintenance",n0(n.tdee),`kcal a day · ${n.lvl[1]}`)}${tile("prot","Protein",`${n0(n.prot[0])}–${n0(n.prot[1])} g`,`a day · ${n0(n.prot[0]*7)}–${n0(n.prot[1]*7)} g a week`,"gold")}</div>
+      <p class="muted" style="text-align:center;font-size:12px">Press and hold a number to see how it's worked out</p><div id="mpCard"></div>`
+      :'<div class="note">Add your weight (Edit) to see your numbers.</div>'}
+    <div class="lst"><span class="nm">Activity</span><b>${n.lvl[1]}</b></div>
+    <div class="lst"><span class="nm">Steps a day</span><b>${STEP_BANDS[p.steps_band]}</b></div>
+    <div class="lst"><span class="nm">Workouts a week</span><b>${WORKOUT_BANDS[n.band]}${n.fromLog?" · from your log":""}</b></div>
+    <div class="lst"><span class="nm">Years training</span><b>${esc(p.years_training||"")}</b></div>
+    <div class="lst"><span class="nm">Main goal</span><b>${esc(p.goal||"")}</b></div>
+    <div class="lst"><span class="nm">Bodyweight</span><b>${w?`${w.kg} kg · ${fmt(w.date)}`:"–"}</b></div>
+    <p class="muted" style="margin-top:14px">Estimates to guide you, not medical advice.</p>`;
+  acctEl.querySelector("#mpBack").onclick=renderAccount;
+  acctEl.querySelector("#mpEdit").onclick=()=>{
+    acctEl.innerHTML='<div class="row" style="margin-bottom:4px"><button class="icon" id="mpBack2" aria-label="Back to My profile">‹</button><b style="flex:1;font-size:16px">Edit profile</b></div><div id="mpForm"></div>';
+    acctEl.querySelector("#mpBack2").onclick=renderMyProfile;
+    profileForm(acctEl.querySelector("#mpForm"),{button:"Save",onDone:renderMyProfile});
+  };
+  // Press and hold (or right-click / long-press on a mouse) shows the formula under the tiles; the page stays as it is.
+  acctEl.querySelectorAll(".mp").forEach(t=>{
+    let timer=null;const show=()=>{const[h,b,x]=formula(t.dataset.f,n);acctEl.querySelectorAll(".mp").forEach(o=>o.classList.toggle("held",o===t));
+      acctEl.querySelector("#mpCard").innerHTML=`<div class="mpcard"><div class="row"><b style="flex:1">${h}</b><button class="icon" aria-label="Close">✕</button></div><p>${b}</p><small>${x} Estimates, not medical advice.</small></div>`;
+      acctEl.querySelector(".mpcard .icon").onclick=()=>{acctEl.querySelector("#mpCard").innerHTML="";t.classList.remove("held");};};
+    t.addEventListener("pointerdown",()=>{timer=setTimeout(show,450);});
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>t.addEventListener(ev,()=>clearTimeout(timer)));
+    t.addEventListener("contextmenu",e=>{e.preventDefault();show();});
+    t.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show();}});
+  });
+}
+
 const cacheProfile=()=>{try{localStorage.setItem("gl-profile:"+UID,JSON.stringify(ME));}catch(e){}};
 async function saveProfile(patch){
   const{error}=await sb.from("profiles").update(patch).eq("id",UID);
@@ -1039,9 +1357,9 @@ async function saveProfile(patch){
 const initials=()=>{const w=(ME?.name||ME?.email||"?").trim().split(/[\s@._]+/).filter(Boolean);return((w[0]?.[0]||"?")+(w[1]?.[0]||"")).toUpperCase();};
 // Resolves once someone is signed in and has agreed to the current privacy wording.
 async function authGate(){
-  const q=new URLSearchParams(location.search+"&"+location.hash.slice(1));
-  const problem=q.get("error_description")||q.get("error");
-  if(problem)history.replaceState(null,"",location.pathname);
+  const qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.slice(1));
+  const problem=qs.get("error_description")||hs.get("error_description")||qs.get("error")||hs.get("error");
+  if(problem)history.replaceState(null,"",location.pathname+(location.hash==="#admin"?"#admin":""));
   const{data:{session}}=await sb.auth.getSession();
   if(!session){
     gate.hidden=false;
@@ -1055,12 +1373,13 @@ async function authGate(){
     try{ME=JSON.parse(localStorage.getItem("gl-profile:"+UID));}catch(_){} // offline: use the last copy
     if(!ME){gate.hidden=false;gateCard.innerHTML=`<h1>Gym Log</h1><div class="note strong">Couldn't reach Gym Log. Check your internet connection.</div><button class="gbtn" onclick="location.reload()">Try again</button>`;return new Promise(()=>{});}
   }
-  if(ME.consent_version!==CONSENT_V){gate.hidden=false;await showConsent();}
+  if(ME.consent_version!==CONSENT_V){gate.hidden=false;await showTerms();}
+  if(!profileDone(ME)){gate.hidden=false;await showProfile();}
   gate.hidden=true;gateCard.innerHTML="";
   acctBtn.textContent=initials();acctBtn.hidden=false;
   sb.from("profiles").update({last_seen_at:new Date().toISOString()}).eq("id",UID).then(()=>{},()=>{});
   sb.from("profiles").update({app_version:APP_VERSION,platform:PLATFORM}).eq("id",UID).then(()=>{},()=>{});
-  sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.reload();});
+  sb.auth.onAuthStateChange((ev,sess)=>{if(ev==="SIGNED_OUT"||(sess&&sess.user.id!==UID))setTimeout(()=>location.reload());});
 }
 const isPhone=()=>matchMedia("(max-width:760px)").matches;
 let prevTab="c-work";
@@ -1077,20 +1396,24 @@ function saveFile(name,text,type){
   if(window.GymLogApp)return GymLogApp.saveFile(name,text);
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+// CSV cell: quoted when needed; text starting with = + - @ gets a leading ' so spreadsheets don't run it as a formula.
+const csvCell=v=>{let t=String(v??"");if(typeof v==="string"&&/^[=+\-@\t\r]/.test(t))t="'"+t;return /[",\n\r]/.test(t)?`"${t.replace(/"/g,'""')}"`:t;};
 // Everything the person has logged, as JSON (complete) and CSV (one row per weight line, for spreadsheets).
 function downloadMine(){
-  const cell=v=>{const t=String(v??"");return /[",\n]/.test(t)?`"${t.replace(/"/g,'""')}"`:t;};
-  const rows=[["date","day","exercise","line","kg","reps_or_time","sets","exercise_note","day_rating","day_review"]];
-  for(const s of sessionsSorted())for(const e of s.entries)e.lines.forEach((l,i)=>rows.push([s.date,s.day,ex(e.exId)?.name||e.exId,i+1,l.kg,l.reps,l.sets,e.note,s.rating,s.review]));
+  const rows=[["date","day","exercise","line","kg","reps_or_time","sets","effort","exercise_note","day_rating","day_review"]];
+  for(const s of sessionsSorted())for(const e of s.entries)e.lines.forEach((l,i)=>rows.push([s.date,dayName(s.day),ex(e.exId)?.name||e.exId,i+1,l.kg,l.reps,l.sets,int(e.effort)||"",e.note,s.rating,s.review]));
   saveFile(`gymlog-${today()}.json`,JSON.stringify(S,null,1),"application/json");
-  setTimeout(()=>saveFile(`gymlog-${today()}.csv`,rows.map(r=>r.map(cell).join(",")).join("\n"),"text/csv"),400);
+  setTimeout(()=>saveFile(`gymlog-${today()}.csv`,rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv"),400);
 }
 function renderAccount(){
   const on=!!ME.research_consent;
-  acctEl.innerHTML=`<label class="l" for="acName" style="margin-top:0">Name</label><input class="field" id="acName" value="${esc(ME.name||"")}" autocomplete="name">
+  const nb=profileDone(ME)?numbers():null;
+  acctEl.innerHTML=`<button class="mpcardbtn" id="acProfile"><b>My profile</b><span class="muted">${nb?.bmi?`BMI ${nb.bmi.toFixed(1)} · ${n0(nb.tdee)} kcal maintenance<br>${n0(nb.prot[0])}–${n0(nb.prot[1])} g protein a day`:"Your numbers: BMI, calories, protein"}</span><i>Open ›</i></button>
+    <label class="l" for="acName">Name</label><input class="field" id="acName" value="${esc(ME.name||"")}" autocomplete="name">
     <label class="l">Google account</label><div class="field ro">${esc(ME.email)}</div>
-    <div class="acct-row"><div>Share my workouts for research<small>Without your name. Ali uses them for research and machine learning.</small></div>
-      <button class="switch ${on?"on":""}" id="acRes" role="switch" aria-checked="${on}" aria-label="Share my workouts for research"></button></div>
+    ${IN_APP?"":`<div class="acct-row"><div>Share my workouts for research<small>Without your name. Ali uses them for research and machine learning.</small></div>
+      <button class="switch ${on?"on":""}" id="acRes" role="switch" aria-checked="${on}" aria-label="Share my workouts for research"></button></div>`}
+    ${ME.is_admin&&!IN_APP?'<button class="btn wide" id="acAdmin">Admin</button><div style="height:8px"></div>':""}
     <button class="btn wide" id="acExport">Download my data</button><div style="height:8px"></div>
     <button class="btn wide" id="acOut">Sign out</button>
     <div style="height:28px"></div>
@@ -1102,7 +1425,9 @@ function renderAccount(){
     try{await saveProfile({name:e.target.value.trim()||null});acctBtn.textContent=initials();msg("Name saved.");}
     catch(err){msg("Couldn't save your name. Check your internet connection and try again.");}
   };
-  acctEl.querySelector("#acRes").onclick=async()=>{
+  acctEl.querySelector("#acAdmin")?.addEventListener("click",openAdmin);
+  acctEl.querySelector("#acProfile").onclick=renderMyProfile;
+  if(acctEl.querySelector("#acRes"))acctEl.querySelector("#acRes").onclick=async()=>{
     const v=!ME.research_consent;
     try{await saveProfile({research_consent:v,research_consent_at:new Date().toISOString()});renderAccount();msg(v?"Research sharing is on.":"Research sharing is off.");}
     catch(err){msg("Couldn't change that. Check your internet connection and try again.");}
@@ -1111,9 +1436,11 @@ function renderAccount(){
   acctEl.querySelector("#acOut").onclick=async()=>{
     // Send anything not yet synced first; the copy on this device is then removed.
     await push();
-    if(nChanges(changes())&&!confirm("Some changes haven't reached your account yet (you seem to be offline). Sign out anyway and lose them?"))return;
+    const c=changes(); // null = couldn't check with the account, so treat it as unsynced
+    if((c===null||nChanges(c))&&!confirm("Some workouts may not have reached your account yet (you seem to be offline). Sign out anyway and lose them?"))return;
+    await sb.auth.signOut({scope:"local"});
     await idb.del(SKEY());try{localStorage.removeItem("gl-profile:"+UID);}catch(e){}
-    await sb.auth.signOut();location.reload();
+    location.reload();
   };
   acctEl.querySelector("#acDel").onclick=async()=>{
     if(!confirm("Delete your Gym Log account?\n\nThis permanently deletes all your workouts, exercises and plan from Gym Log. It can't be undone."))return;
@@ -1123,6 +1450,154 @@ function renderAccount(){
     await sb.auth.signOut().catch(()=>{});location.reload();
   };
 }
+
+/* ---------- admin page (Ali; web only) ----------
+   Reads everyone's data through the admin RLS policies. Left: people. Centre: tabs (Friends with
+   everyone's heat body and the people table, Exercises added, Errors). Right: totals, most-logged
+   exercises, research CSV, backup and error status. */
+const adminEl=document.getElementById("admin");
+let AD=null,adTab="friends",adPeriod="week",adQuery="",adPerson=null,vAdmin=null,adHeat={};
+const AD_PERIODS=[["week","Week"],["month","Month"],["all","All"]];
+const adFrom=()=>adPeriod==="week"?ymd(addDays(new Date(),-6)):adPeriod==="month"?ymd(addDays(new Date(),-29)):"0000-00-00";
+const adName=uid=>{const p=AD.people.find(x=>x.id===uid);return p?(p.name||p.email):"someone";};
+const adDate=t=>t?new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"–";
+const adWhen=t=>t?new Date(t).toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"–";
+const adVer=v=>{const m=/android ([\d.]+)/.exec(v||"");return m?m[1]:null;};
+const verLess=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
+async function adminLoad(){
+  const q=r=>{if(r.error)throw r.error;return r.data;};
+  if(!BUILTIN)BUILTIN=q(await sb.from("exercises_builtin").select("*"));
+  const [people,sess,uex,added,errs,runs,states]=await Promise.all([
+    sb.from("admin_people").select("*").order("joined",{ascending:false}),
+    fetchAll(()=>sb.from("sessions").select("user_id,id,date,data").eq("deleted",false)),
+    fetchAll(()=>sb.from("user_exercises").select("user_id,id,data").eq("deleted",false)),
+    sb.from("admin_friend_exercises").select("*").order("changed_at",{ascending:false}).limit(200),
+    sb.from("client_errors").select("*").order("at",{ascending:false}).limit(200),
+    sb.from("backup_runs").select("*").order("at",{ascending:false}).limit(1),
+    fetchAll(()=>sb.from("user_state").select("user_id,settings").order("user_id"))]);
+  let latest=null;try{latest=await(await fetch(SITE+"version.json",{cache:"no-store"})).json();}catch(e){}
+  const uexMap={},builtin={};
+  for(const r of q(uex))uexMap[r.user_id+"|"+r.id]=r.data;
+  for(const b of BUILTIN)builtin[b.id]={id:b.id,name:b.name,cat:b.cat,p:b.p,s:b.s};
+  const dayNames={};for(const r of states.data||[])dayNames[r.user_id]=r.settings?.dayNames||{};
+  AD={dayNames,people:q(people),sessions:q(sess).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0),uexMap,builtin,added:q(added),errors:q(errs),backup:runs.error?undefined:(runs.data[0]||null),latest,at:new Date()};
+}
+const adEx=(uid,id)=>AD.uexMap[uid+"|"+id]||AD.builtin[id]||null;
+// Sets per muscle for the period (main muscles count fully, helpers half), like the Progress heat body.
+function adminHeat(uid){
+  const from=adFrom(),sc={};
+  for(const s of AD.sessions){
+    if(s.date<from||(uid&&s.user_id!==uid))continue;
+    for(const e of s.data.entries||[]){const x=adEx(s.user_id,e.exId);if(!x)continue;
+      const n=doneLines(e).reduce((a,l)=>a+(num(l.sets)||1),0);if(!n)continue;
+      (x.p||[]).forEach(k=>sc[k]=(sc[k]||0)+n);(x.s||[]).forEach(k=>sc[k]=(sc[k]||0)+n*.5);}
+  }
+  return sc;
+}
+function renderAdmin(){
+  if(!AD)return;
+  document.getElementById("adStamp").textContent=`updated ${AD.at.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`;
+  // left: people
+  const ql=adQuery.toLowerCase();
+  const people=AD.people.filter(p=>!ql||(p.name||"").toLowerCase().includes(ql)||(p.email||"").includes(ql));
+  const weekAgo=Date.now()-7*864e5;
+  document.getElementById("adLeft").innerHTML=`<label class="l" style="margin-top:0">People (${AD.people.length})</label>
+    <div class="row"><input class="field" id="adQ" placeholder="Search name or Gmail…" value="${esc(adQuery)}"><button class="btn" id="adGo">Search</button></div>
+    ${adQuery?`<div class="chips" style="margin-top:8px"><span class="chip on">“${esc(adQuery)}” <button class="link" id="adClr" aria-label="Clear search" style="color:inherit;padding:0 0 0 4px">✕</button></span></div>`:""}
+    <div style="margin-top:10px">${people.map(p=>`<button class="adp ${p.id===adPerson?"on":""}" data-id="${esc(p.id)}">
+      <span class="nm">${esc(p.name||p.email)}${new Date(p.joined)>weekAgo?' <span class="pill new">new</span>':""}</span>
+      <small>${p.id===UID?"you":"joined "+adDate(p.joined)}</small></button>`).join("")||'<p class="muted">Nobody matches.</p>'}</div>`;
+  const adQ=document.getElementById("adQ");
+  document.getElementById("adGo").onclick=()=>{adQuery=adQ.value.trim();renderAdmin();};
+  adQ.onkeydown=e=>{if(e.key==="Enter"){adQuery=adQ.value.trim();renderAdmin();}};
+  document.getElementById("adClr")?.addEventListener("click",()=>{adQuery="";renderAdmin();});
+  document.querySelectorAll(".adp").forEach(b=>b.onclick=()=>{adPerson=b.dataset.id===adPerson?null:b.dataset.id;adTab="friends";renderAdmin();});
+  // centre: tabs
+  const err24=AD.errors.filter(e=>new Date(e.at)>Date.now()-864e5).length;
+  document.getElementById("adTabs").innerHTML=[["friends","Friends"],["added",`Exercises added (${AD.added.length})`],["errors",`Errors (${err24} in 24 h)`]]
+    .map(([k,l])=>`<button class="chip ${k===adTab?"on":""}" data-t="${k}">${l}</button>`).join("");
+  document.getElementById("adTabs").onclick=e=>{const t=e.target.closest("button")?.dataset.t;if(t){adTab=t;renderAdmin();}};
+  document.getElementById("adFriends").hidden=adTab!=="friends";
+  const other=document.getElementById("adOther");other.hidden=adTab==="friends";
+  if(adTab==="friends"){
+    document.getElementById("adPeriods").innerHTML=AD_PERIODS.map(([k,l])=>`<button class="chip ${k===adPeriod?"on":""}" data-p="${k}">${l}</button>`).join("");
+    document.getElementById("adPeriods").onclick=e=>{const p=e.target.dataset.p;if(p){adPeriod=p;renderAdmin();}};
+    document.getElementById("adWho").textContent=adPerson?adName(adPerson).toUpperCase():"EVERYONE";
+    adHeat=adminHeat(adPerson);const mx=Math.max(0,...Object.values(adHeat));
+    vAdmin??=new Viewer(document.getElementById("adV"),{onTap:k=>`${NAMES[k]} · ${Math.round(adHeat[k]||0)} sets`});
+    vAdmin.base=0x4a2a28;vAdmin.set(k=>adHeat[k]?{c:heatColor(adHeat[k]/mx),e:.1+.5*adHeat[k]/mx}:null);
+    document.getElementById("adTable").innerHTML=adPerson?adminPerson(adPerson):adminTable();
+    document.getElementById("adBackList")?.addEventListener("click",()=>{adPerson=null;renderAdmin();});
+    document.querySelectorAll("#adTable tr[data-id]").forEach(r=>r.onclick=()=>{adPerson=r.dataset.id;renderAdmin();});
+  }else if(adTab==="added"){
+    other.innerHTML=AD.added.length?`<table><tr><th>Person</th><th>Exercise</th><th>Category</th><th>Main</th><th>Helper</th><th>Video</th><th>What</th><th>When</th></tr>${AD.added.map(a=>`<tr>
+      <td>${esc(a.person||a.email)}</td><td><b>${esc(a.exercise)}</b></td><td>${esc(a.category||"")}</td>
+      <td>${(a.main_muscles||[]).map(k=>esc(NAMES[k]||k)).join(", ")}</td><td>${(a.helper_muscles||[]).map(k=>esc(NAMES[k]||k)).join(", ")}</td>
+      <td>${safeUrl(a.video_link)?`<a href="${esc(safeUrl(a.video_link))}" target="_blank" rel="noopener noreferrer">link</a>`:""}</td><td>${esc(a.kind)}</td><td>${adWhen(a.changed_at)}</td></tr>`).join("")}</table>`
+      :'<p class="muted">Nobody has added or changed an exercise yet.</p>';
+  }else{
+    other.innerHTML=AD.errors.length?`<table><tr><th>When</th><th>Person</th><th>App</th><th>Kind</th><th>What went wrong</th></tr>${AD.errors.map(e=>`<tr title="${esc(e.detail||"")}">
+      <td>${adWhen(e.at)}</td><td>${esc(adName(e.user_id))}</td><td>${esc(e.app_version||e.platform||"")}</td><td>${esc(e.kind)}</td><td>${esc(e.message)}</td></tr>`).join("")}</table>`
+      :'<p class="muted">No errors reported. 🎉</p>';
+  }
+  // right: totals and status
+  const n=AD.people.length,wk=AD.people.reduce((a,p)=>a+(p.workouts_7d||0),0),res=AD.people.filter(p=>p.research_consent).length;
+  const from=adFrom(),cnt={};
+  for(const s of AD.sessions){if(s.date<from)continue;for(const e of s.data.entries||[]){if(!entryDone(e))continue;const x=adEx(s.user_id,e.exId);if(x)cnt[x.name]=(cnt[x.name]||0)+1;}}
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,6),tmax=top[0]?.[1]||1;
+  const b=AD.backup,bOld=b&&Date.now()-new Date(b.at)>36*36e5;
+  document.getElementById("adRight").innerHTML=`<div class="adtiles">
+      <div class="stat"><b>${n}</b><span>people</span></div><div class="stat"><b>${wk}</b><span>workouts in 7 days</span></div>
+      <div class="stat"><b>${n?(wk/n).toFixed(1):"0"}</b><span>per person</span></div><div class="stat"><b>${res} of ${n}</b><span>research on</span></div></div>
+    <label class="l">Most-logged exercises · ${AD_PERIODS.find(p=>p[0]===adPeriod)[1].toLowerCase()}</label>
+    ${top.map(([nm,c])=>`<div class="adbar"><span>${esc(nm)}</span><i style="width:${c/tmax*100}%"></i><small>${c}</small></div>`).join("")||'<p class="muted">Nothing logged in this period.</p>'}
+    <div style="height:14px"></div>
+    <button class="btn main wide" id="adCsv">Download research CSV</button>
+    <p class="muted" style="text-align:center;margin:6px 0 14px">Everyone with research on · no names</p>
+    <div class="note ${b?(b.ok&&!bOld?"":"warn"):""}">${b===undefined?"Backup status appears after the step-2 database update.":!b?"No backup recorded yet.":
+      `Backup <b>${b.ok?"✓":"failed"}</b> ${adWhen(b.at)}${b.ok?" · on your Drive":""}${bOld?" · more than a day ago ⚠":""}`}</div>
+    <button class="note ${err24?"warn":""}" id="adErrBox" style="width:100%;text-align:left;margin-top:8px">Errors: <b>${err24} in 24 h</b>${AD.errors[0]?`<br><small>${esc(adName(AD.errors[0].user_id))} · ${esc(AD.errors[0].message.slice(0,60))}</small>`:""}</button>`;
+  document.getElementById("adCsv").onclick=downloadResearch;
+  document.getElementById("adErrBox").onclick=()=>{adTab="errors";renderAdmin();};
+}
+function adminTable(){
+  const latest=AD.latest?.versionName;
+  return `<table><tr><th>Name</th><th>Joined</th><th>Last 7 days</th><th>Last workout</th><th>App</th><th>Research</th></tr>${AD.people.map(p=>{
+    const v=adVer(p.app_version),old=v&&latest&&verLess(v,latest);
+    return `<tr data-id="${esc(p.id)}" class="click"><td><b>${esc(p.name||p.email)}</b></td><td>${adDate(p.joined)}</td><td>${p.workouts_7d||0}</td>
+      <td>${p.last_workout?fmt(p.last_workout):"–"}</td><td class="${old?"warnt":""}">${p.platform==="android"?"app "+(v||"?")+(old?" ⚠":""):p.platform==="web"?"web":"–"}</td><td>${p.research_consent?"✓":"–"}</td></tr>`;}).join("")}</table>
+    <p class="muted">Click a person to see their muscles and workouts (read-only). ⚠ = an older app version.</p>`;
+}
+function adminPerson(uid){
+  const p=AD.people.find(x=>x.id===uid),list=AD.sessions.filter(s=>s.user_id===uid).slice(0,40);
+  return `<div class="row" style="margin:4px 0 10px"><button class="btn" id="adBackList">‹ Everyone</button>
+    <span class="muted">${esc(p?.email||"")} · joined ${adDate(p?.joined)} · ${p?.workouts||0} workouts</span></div>
+    ${list.map(s=>{const done=(s.data.entries||[]).filter(e=>entryDone(e));
+      return `<div class="rv-ex"><b>${fmt(s.date)} · ${esc(AD.dayNames[uid]?.[s.data.day]||`Day ${s.data.day||""}`)}</b> <span class="muted">${done.length} exercises${int(s.data.rating)?` · rated ${int(s.data.rating)}/10`:""}</span>
+        <div class="muted">${done.map(e=>`${esc(adEx(uid,e.exId)?.name||e.exId)} ${doneLines(e).map(l=>`${esc(l.kg||0)}×${esc(l.reps)}×${esc(l.sets)}`).join(", ")}`).join(" · ")}</div></div>`;}).join("")||'<p class="muted">No workouts yet.</p>'}`;
+}
+// Research CSV: one row per logged line, from the research_lines view (names already removed).
+async function downloadResearch(){
+  const btn=document.getElementById("adCsv");btn.disabled=true;btn.textContent="Preparing…";
+  try{
+    const rows=[];
+    for(let i=0;;i+=1000){const{data,error}=await sb.from("research_lines").select("*").order("person").order("date").order("exercise_order").order("line_no").range(i,i+999);if(error)throw error;rows.push(...data);if(data.length<1000)break;}
+    const cols=rows[0]?Object.keys(rows[0]):["person"];
+    saveFile(`gymlog-research-${today()}.csv`,[cols.join(","),...rows.map(r=>cols.map(c=>csvCell(r[c])).join(","))].join("\n"),"text/csv");
+    btn.textContent=`Downloaded ${rows.length} rows`;
+  }catch(e){btn.textContent="Couldn't download. Try again";reportError("admin",e,"research csv");}
+  setTimeout(()=>{btn.disabled=false;btn.textContent="Download research CSV";},4000);
+}
+async function openAdmin(){
+  if(!ME?.is_admin||IN_APP)return;
+  closeAccount();adminEl.hidden=false;if(location.hash!=="#admin")history.replaceState(null,"","#admin");
+  document.getElementById("adStamp").textContent="loading…";
+  try{await adminLoad();renderAdmin();}
+  catch(e){document.getElementById("adStamp").textContent="couldn't load. Check your connection and press Refresh";reportError("admin",e,"load");}
+}
+function closeAdmin(){adminEl.hidden=true;if(location.hash)history.replaceState(null,"",location.pathname);}
+document.getElementById("adBack").onclick=closeAdmin;
+document.getElementById("adRefresh").onclick=openAdmin;
 
 // The Android app checks the website for a newer release and offers it; the web version is always current.
 async function checkUpdate(){
@@ -1169,16 +1644,17 @@ function showTab(id){
 }
 document.getElementById("tabs").addEventListener("click",e=>{const t=e.target.closest("button")?.dataset.t;if(t)showTab(t);});
 function refreshDerived(){renderReview();renderWeek();renderProgress();}
-function renderAll(){renderWork();renderForm();renderExercises();refreshDerived();}
+function renderAll(){renderWork();renderDaysEditor();renderForm();renderExercises();refreshDerived();}
 window.GymLogApp?.bootOk?.(); // the app's pages loaded and started; tells the Android app this build is good
 await authGate();
 await load();
 new ResizeObserver(()=>drawChart()).observe(document.getElementById("chart"));
-openDay(Object.keys(S.days)[0]);
+openDay(dayIds()[0]);
 renderAll();
 let tab="c-work";try{tab=localStorage.getItem("gl-tab")||tab;}catch(e){}
 showTab(tab);
 checkUpdate();
+if(location.hash==="#admin")openAdmin();
 if(!IN_APP&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

@@ -1,6 +1,6 @@
 // Offline support: serve cached copies, refresh them in the background.
-const CACHE = "gymlog-v4";
-const CORE = ["./", "./index.html", "./manifest.json", "./icon.svg", "../models/muscles.glb", "../vendor/three/build/three.module.js", "../vendor/supabase/supabase.js", "./privacy.html"];
+const CACHE = "gymlog-v5";
+const CORE = ["./", "./index.html", "./manifest.json", "./icon.svg", "../models/muscles.glb", "../vendor/three/build/three.module.js", "../vendor/supabase/supabase.js", "./privacy.html", "./terms.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

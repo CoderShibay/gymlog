@@ -1,6 +1,6 @@
 {
- "versionCode": 4,
- "versionName": "2.2",
+ "versionCode": 5,
+ "versionName": "2.3",
  "apk": "download/GymLog.apk",
- "notes": "Updates now download and install from inside the app, and you get a notification when one is ready."
+ "notes": "New: name and reorder your days, rate how hard each exercise was, log your bodyweight, and see your BMI, calories and protein in My profile. Plus safety fixes."
 }

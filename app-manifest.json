@@ -1,10 +1,11 @@
 {
-"build": "20261203-1556-3ac8d5eb0b",
+"build": "20261203-1817-4775139870",
 "minShell": 4,
 "files": {
-"tracker/index.html": "e85da3679f063042446113637749e1e58a8933a5ae4d370ab09e1e5674670c4b",
+"tracker/index.html": "e788ac4290cf51ef8c103fcde81709c7b9e746ae6d2ff3624b77cccf694d14ff",
+"tracker/terms.html": "0bf85f270e8d604907bf7d5252ffed276feba4c1404a2fa10de9c00249e46b9f",
 "tracker/icon.svg": "7732f46510c57c73c31012649732d026722dff12d9ea41179b2f3e9c047b1d05",
-"tracker/privacy.html": "7271c6f6b2c32a76146550e7ea6debe9dc4daefefacd0085a022ba31cef49c9b",
+"tracker/privacy.html": "a138502a6aa2e20ebc0c248ffc668f98223b3b2b1f09ee87fa95fa39a2dfcdd5",
 "models/muscles.glb": "615ed2cf0d5ca9aa63f30bb806a65c740ed2ab057463a19505e19eff2bf207ce",
 "vendor/supabase/supabase.js": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
 "vendor/three/LICENSE": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
