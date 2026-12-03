@@ -1,6 +1,6 @@
 {
- "versionCode": 5,
- "versionName": "2.3",
+ "versionCode": 6,
+ "versionName": "2.4",
  "apk": "download/GymLog.apk",
- "notes": "New: name and reorder your days, rate how hard each exercise was, log your bodyweight, and see your BMI, calories and protein in My profile. Plus safety fixes."
+ "notes": "New: weekly goal and streak on the Week tab, and a summary of your week (also as a Sunday evening notification)."
 }

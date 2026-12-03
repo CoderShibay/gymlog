@@ -116,6 +116,19 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .lst{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .lst .nm{flex:1;min-width:0}
 .lst .nm small{display:block;color:var(--faint);font-size:11px}
+.goal{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.goal b{font-size:18px}.goal small{display:block;font-size:12px;color:var(--muted)}
+.goal .gprog{display:flex;align-items:center;gap:10px;margin:10px 0 6px}.goal .gprog b{font-size:15px}
+.goal .dots{flex:1;display:flex;gap:6px}.goal .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line)}
+.goal .dots i.on{background:var(--good,#3ecf8e);border-color:var(--good,#3ecf8e)}
+.gpill{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-weight:700;min-height:36px}
+#goalPick{margin:4px 0 8px}
+.smcard{display:block;width:100%;text-align:left;border:1px solid var(--good,#3ecf8e);background:var(--panel2);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.smcard b{display:block}.smcard span{font-size:13px;color:var(--muted)}
+.smhero{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.smhero.hit{border-color:var(--good,#3ecf8e)}.smhero b{display:block;font-size:40px;line-height:1.1}.smhero span{font-size:13px;color:var(--muted)}
+.smhero.hit span{color:var(--good,#3ecf8e);font-weight:700}.smhero .st{text-align:right;font-weight:700}.smhero small{font-weight:400;color:var(--muted)}
+.sm3{margin-top:10px}.sm3 .up,.sm3 .down{display:block;color:var(--good);font-size:11px}.sm3 .down{color:var(--secondary)}
 .eff{display:grid;grid-template-columns:auto repeat(10,1fr);gap:3px;align-items:center;padding:4px 10px 2px}
 .eff span{font-size:12px;color:var(--muted);margin-right:6px}
 .eff button{padding:0;min-height:32px;border-radius:7px;border:1px solid var(--line);background:transparent;font-size:12px;color:var(--muted)}
@@ -240,7 +253,7 @@ nav.tabs{display:none}
     <div class="wk"><button class="icon" id="wkPrev">‹</button><b id="wkLabel"></b><button class="icon" id="wkNext">›</button></div>
     <div class="viewer" id="v-week"></div>
     <div class="legend"><span><i style="background:#4a2a28"></i>0 times</span><span><i style="background:#ffa23d"></i>1 time</span><span><i style="background:#ff3b2f"></i>2+ times</span></div>
-    <div class="pad"><div class="stats" id="wkStats"></div><div id="wkLog"></div></div>
+    <div class="pad"><div id="goalCard"></div><div class="stats" id="wkStats"></div><div id="wkLog"></div></div>
   </section>
   <!-- 4. Progress -->
   <section class="col" id="c-prog">
@@ -890,7 +903,65 @@ function prsIn(s){
     const prev=before.flatMap(o=>o.entries.filter(x=>x.exId===e.exId).map(bestSet)).filter(b=>b&&b.kind===cur.kind).sort((a,b)=>b.score-a.score)[0];
     return prev&&cur.score>prev.score+1e-9?{exId:e.exId,now:setText(cur),was:setText(prev)}:null;}).filter(Boolean);
 }
+/* Weekly goal, streak and the weekly summary. Weeks run Sunday–Saturday (as in the Week tab).
+   The goal is kept per week it was set (settings.goals = {weekStart: n}), so changing it never rewrites past weeks. */
+let summaryWeek=null; // week start (yyyy-mm-dd) shown as a summary in the Review column, or null
+const GOALS_WK=[2,3,4,5,6];
+function setSetting(k,v){S.settings={...(S.settings||{}),[k]:v};S.settingsU=now();save();}
+function goalFor(A){const g=S.settings?.goals||{},k=Object.keys(g).filter(x=>x<=A).sort().at(-1);return k?g[k]:3;}
+const workedOut=s=>s.entries.some(e=>entryDone(e));
+function weekTally(){const t={};S.sessions.forEach(s=>{if(workedOut(s)){const A=ymd(weekStart(parse(s.date)));t[A]=(t[A]||0)+1;}});return t;}
+// Weeks in a row the goal was hit, counting this week only once it is hit (an unfinished week never breaks it).
+function streak(){const t=weekTally(),a=weekStart(new Date());let n=(t[ymd(a)]||0)>=goalFor(ymd(a))?1:0;
+  for(let i=1;i<520;i++){const A=ymd(addDays(a,-7*i));if((t[A]||0)>=goalFor(A))n++;else break;}return n;}
+function weekStats(A){
+  const a=parse(A),B=ymd(addDays(a,6)),ss=S.sessions.filter(s=>s.date>=A&&s.date<=B&&workedOut(s));
+  const c={};ss.forEach(s=>hitsOf(s).forEach(k=>c[k]=(c[k]||0)+1));
+  let sets=0,vol=0;ss.forEach(s=>s.entries.forEach(e=>doneLines(e).forEach(l=>{sets+=num(l.sets)||1;vol+=lineVol(l);})));
+  return{A,B,n:ss.length,sets,vol:Math.round(vol),prs:ss.reduce((t,s)=>t+prsIn(s).length,0),c,goal:goalFor(A)};
+}
+const rangeText=(A,B)=>`${parse(A).toLocaleDateString(undefined,{day:"numeric",month:"short"})} – ${parse(B).toLocaleDateString(undefined,{day:"numeric",month:"short"})}`;
+function summaryLine(w,st){return `${w.n} workout${w.n===1?"":"s"}${w.prs?`, ${w.prs} PR${w.prs===1?"":"s"}`:""}${st?`, ${st}-week streak 🔥`:""}. Tap for your summary.`;}
+// The phone app shows "Your week" on Sunday at 8 pm from this text (app 2.4 and newer).
+function tellAppSummary(){
+  if(!window.GymLogApp?.setWeekSummary)return;
+  try{const a=weekStart(new Date()),st=streak(),weeks={};
+    for(const A of [ymd(addDays(a,-7)),ymd(a)])weeks[A]=summaryLine(weekStats(A),st);
+    GymLogApp.setWeekSummary(JSON.stringify({on:S.settings?.weekSummary!==false,weeks}));}catch(e){}
+}
+function openSummary(A){summaryWeek=A;renderReview();showTab("c-review");}
+function renderSummary(el){
+  const w=weekStats(summaryWeek),prev=weekStats(ymd(addDays(parse(summaryWeek),-7))),hit=w.n>=w.goal;
+  const isLast=summaryWeek===ymd(addDays(weekStart(new Date()),-7)),st=streak();
+  const diff=(a,b,pct)=>{if(!b)return"";const d=pct?Math.round((a-b)/b*100):a-b;return `<span class="${d>=0?"up":"down"}">${d>0?"+":d<0?"−":"±"}${Math.abs(d)}${pct?"%":""} vs week before</span>`;};
+  const most=Object.entries(w.c).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k])=>k),skipped=Object.keys(NAMES).filter(k=>!w.c[k]);
+  const bw=[...(S.bw||[])].sort((x,y)=>x.date<y.date?-1:1),inW=bw.filter(x=>x.date>=w.A&&x.date<=w.B).at(-1),before=bw.filter(x=>x.date<w.A).at(-1);
+  const bwd=inW&&before?Math.round((inW.kg-before.kg)*10)/10:null;
+  el.innerHTML=`<button class="link" id="smBack">‹ Back to workout review</button>
+    <h3 style="margin:10px 0 0;font-size:22px">Your week</h3><p class="muted" style="margin:2px 0 12px">${rangeText(w.A,w.B)}</p>
+    <div class="smhero ${hit?"hit":""}"><div><b>${w.n}</b><span>workout${w.n===1?"":"s"} · goal ${w.goal} ${hit?"✓":""}</span></div>
+      ${isLast||summaryWeek===ymd(weekStart(new Date()))?`<div class="st">${st?`🔥 ${st}-week streak<br><small>${hit?"kept going":"keep it going"}</small>`:`<small>${hit?"Goal hit":"Hit your goal to start a streak"}</small>`}</div>`:""}</div>
+    <div class="stats sm3"><div class="stat"><b>${w.sets}</b><span>sets</span>${diff(w.sets,prev.sets)}</div>
+      <div class="stat"><b>${w.vol.toLocaleString()}</b><span>kg volume</span>${diff(w.vol,prev.vol,true)}</div>
+      <div class="stat"><b>${w.prs}</b><span>PRs</span>${w.prs?"<span>🏆</span>":""}</div></div>
+    ${most.length?`<label class="l">Trained most</label><div class="chips">${most.map(k=>`<span class="chip p">${NAMES[k]}</span>`).join("")}</div>`:""}
+    ${w.n?`<label class="l">Skipped this week</label><div class="chips">${skipped.map(k=>`<span class="chip s">${NAMES[k]}</span>`).join("")||'<span class="muted">Nothing: every muscle got some work.</span>'}</div>`:""}
+    ${inW?`<label class="l">Bodyweight</label><div class="bw"><div><b>${inW.kg} kg</b><span>${bwd==null?fmt(inW.date):`${bwd>0?"+":bwd<0?"−":"±"}${Math.abs(bwd)} kg this week`}</span></div></div>`:""}
+    <button class="btn main wide" id="smWeek" style="margin-top:16px">See this week</button>`;
+  el.querySelector("#smBack").onclick=()=>{summaryWeek=null;renderReview();};
+  el.querySelector("#smWeek").onclick=()=>{weekOff=Math.round((parse(w.A)-weekStart(new Date()))/(7*864e5));summaryWeek=null;renderReview();renderWeek();showTab("c-week");};
+}
 function renderReview(){
+  const el=document.getElementById("review");
+  if(summaryWeek){renderSummary(el);return;}
+  renderReviewDay();
+  // On Sunday and Monday, last week's summary waits at the top of Review.
+  const d=new Date().getDay(),A=ymd(addDays(weekStart(new Date()),-7));
+  if((d===0||d===1)&&S.sessions.some(workedOut)){const w=weekStats(A);
+    el.insertAdjacentHTML("afterbegin",`<button class="smcard" data-summary="${A}"><b>Your week · ${rangeText(w.A,w.B)}</b><span>${w.n} workout${w.n===1?"":"s"} · goal ${w.goal}${w.n>=w.goal?" ✓":""} ›</span></button>`);}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-summary]");if(b)openSummary(b.dataset.summary);});
+function renderReviewDay(){
   const el=document.getElementById("review");
   const s=S.sessions.find(o=>o.id===reviewId)||S.sessions.find(o=>o.id===cur?.id)||sessionsSorted().at(-1);
   if(!s){el.innerHTML='<p class="muted">Finish a workout to review it here.</p>';return;}
@@ -929,6 +1000,16 @@ function renderWeek(){
   vWeek.set(k=>c[k]>=2?{c:"#ff3b2f",e:.45}:c[k]===1?{c:"#ffa23d",e:.15}:null);
   const sets=ws.reduce((t,s)=>t+s.entries.reduce((u,e)=>u+doneLines(e).reduce((v,l)=>v+(num(l.sets)||1),0),0),0);
   const missed=Object.keys(NAMES).filter(k=>!c[k]).length;
+  const A=ymd(a),n=ws.filter(workedOut).length,g=goalFor(A),st=streak(),thisWk=weekOff===0;
+  document.getElementById("goalCard").innerHTML=`<div class="goal"><div class="top"><div><b>${st?`🔥 ${st}-week streak`:"No streak yet"}</b><small>Weeks in a row you hit your goal</small></div></div>
+    <div class="gprog"><span><b>${n} of ${g}</b> workouts</span><span class="dots" aria-hidden="true">${Array.from({length:Math.max(g,n)},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</span>
+      ${thisWk?`<button class="gpill" id="goalBtn" aria-expanded="false">${g}/wk ✎</button>`:`<span class="muted">goal ${g}${n>=g?" ✓":""}</span>`}</div>
+    <div class="chips" id="goalPick" hidden><span class="muted" style="align-self:center">Workouts a week:</span>${GOALS_WK.map(k=>`<button class="chip ${k===g?"on":""}" data-goal="${k}">${k}</button>`).join("")}</div>
+    <button class="link" data-summary="${A}">${thisWk?"This week so far ›":"Week summary ›"}</button></div>`;
+  const gb=document.getElementById("goalBtn");
+  if(gb)gb.onclick=()=>{const pk=document.getElementById("goalPick");pk.hidden=!pk.hidden;gb.setAttribute("aria-expanded",String(!pk.hidden));};
+  document.getElementById("goalPick").onclick=e=>{const k=+e.target.dataset.goal;if(!k)return;setSetting("goals",{...(S.settings?.goals||{}),[A]:k});renderWeek();};
+  tellAppSummary();
   document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${missed}</b><span>muscles not hit</span></div>`;
   document.getElementById("wkLog").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(a,i),k=ymd(d),list=ws.filter(s=>s.date===k);
     return `<div class="day"><div class="d">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b></div><div class="sess">${list.map(s=>`<button data-id="${esc(s.id)}">${esc(dayName(s.day))}${int(s.rating)?` · ${int(s.rating)}/10`:""} · ${s.entries.filter(e=>entryDone(e)).length} ex</button>`).join("")||'<span class="rest">rest</span>'}</div>${k<=today()?`<button class="addday" data-date="${k}" title="Log a workout on this day">+</button>`:""}</div>`;}).join("");
@@ -1413,6 +1494,8 @@ function renderAccount(){
     <label class="l">Google account</label><div class="field ro">${esc(ME.email)}</div>
     ${IN_APP?"":`<div class="acct-row"><div>Share my workouts for research<small>Without your name. Ali uses them for research and machine learning.</small></div>
       <button class="switch ${on?"on":""}" id="acRes" role="switch" aria-checked="${on}" aria-label="Share my workouts for research"></button></div>`}
+    ${window.GymLogApp?.setWeekSummary?`<div class="acct-row"><div>Sunday summary<small>A notification with your week, Sunday 8 pm</small></div>
+      <button class="switch ${S.settings?.weekSummary!==false?"on":""}" id="acSum" role="switch" aria-checked="${S.settings?.weekSummary!==false}" aria-label="Sunday summary"></button></div>`:""}
     ${ME.is_admin&&!IN_APP?'<button class="btn wide" id="acAdmin">Admin</button><div style="height:8px"></div>':""}
     <button class="btn wide" id="acExport">Download my data</button><div style="height:8px"></div>
     <button class="btn wide" id="acOut">Sign out</button>
@@ -1432,6 +1515,7 @@ function renderAccount(){
     try{await saveProfile({research_consent:v,research_consent_at:new Date().toISOString()});renderAccount();msg(v?"Research sharing is on.":"Research sharing is off.");}
     catch(err){msg("Couldn't change that. Check your internet connection and try again.");}
   };
+  acctEl.querySelector("#acSum")?.addEventListener("click",()=>{const v=S.settings?.weekSummary===false;setSetting("weekSummary",v);tellAppSummary();renderAccount();msg(v?"Sunday summary is on.":"Sunday summary is off.");});
   acctEl.querySelector("#acExport").onclick=downloadMine;
   acctEl.querySelector("#acOut").onclick=async()=>{
     // Send anything not yet synced first; the copy on this device is then removed.
@@ -1655,6 +1739,8 @@ let tab="c-work";try{tab=localStorage.getItem("gl-tab")||tab;}catch(e){}
 showTab(tab);
 checkUpdate();
 if(location.hash==="#admin")openAdmin();
+function summaryFromHash(){const m=/^#summary-(\d{4}-\d{2}-\d{2})$/.exec(location.hash);if(!m)return;history.replaceState(null,"",location.pathname);openSummary(m[1]);}
+summaryFromHash();addEventListener("hashchange",summaryFromHash);
 if(!IN_APP&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
