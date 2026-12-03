@@ -335,7 +335,7 @@ let UID=null,ME=null; // signed-in person's id and profile row
 const SITE="https://codershibay.github.io/gymlog/";
 const PLATFORM=IN_APP?"android":"web";
 const APP_CODE=IN_APP?(window.GymLogApp?.versionCode?.()||2):0;
-const APP_VERSION=IN_APP?`android ${window.GymLogApp?.versionName?.()||"2.0"}`:"web";
+const APP_VERSION=IN_APP?`android ${window.GymLogApp?.versionName?.()||"2.0"} · pages ${window.GymLogApp?.webBuild?.()||"bundled"}`:"web";
 // Errors go to the client_errors table so Ali sees them on the admin page. At most 20 per
 // session, the same message at most once every 10 minutes, and nothing while offline.
 const sentErr=new Map();let errCount=0;
@@ -1170,6 +1170,7 @@ function showTab(id){
 document.getElementById("tabs").addEventListener("click",e=>{const t=e.target.closest("button")?.dataset.t;if(t)showTab(t);});
 function refreshDerived(){renderReview();renderWeek();renderProgress();}
 function renderAll(){renderWork();renderForm();renderExercises();refreshDerived();}
+window.GymLogApp?.bootOk?.(); // the app's pages loaded and started; tells the Android app this build is good
 await authGate();
 await load();
 new ResizeObserver(()=>drawChart()).observe(document.getElementById("chart"));
