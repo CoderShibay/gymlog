@@ -128,6 +128,11 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .brow .av{width:34px;height:34px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
 .brow .who{flex:1;min-width:0}.brow .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brow .who span{font-size:12px;color:var(--muted)}
 .brow .stk{color:var(--secondary);font-weight:700;white-space:nowrap}
+button.brow{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.brow.open{border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+.brow .chev{color:var(--muted);width:12px;text-align:center}
+.bact{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:2px 12px 8px;margin-bottom:8px}
+.bact .feed:first-child{border-top:0}.feed .prl{display:block;color:var(--secondary)}
 .feed{border-top:1px solid var(--line);padding:8px 0}.feed b{display:block;font-size:14px}.feed span{font-size:12px;color:var(--muted)}
 .goal{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .goal b{font-size:18px}.goal small{display:block;font-size:12px;color:var(--muted)}
@@ -1199,6 +1204,9 @@ document.getElementById("segMe").onclick=()=>setFriends(false);
 document.getElementById("segFr").onclick=()=>setFriends(true);
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);if(m<60)return m<2?"just now":`${m} min ago`;const h=Math.round(m/60);if(h<24)return `${h} h ago`;const d=Math.round(h/24);return d===1?"yesterday":`${d} days ago`;};
 const initialsOf=n=>(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+// Board rows open that person's own activity underneath; below the board, Achievements: everyone's new PRs
+// and who hit their weekly goal. The board data is kept so opening a person needs no new request.
+let frData=null,frOpen=null;
 async function renderFriends(){
   const A=ymd(weekStart(new Date()));
   if(!frEl.innerHTML)frEl.innerHTML='<p class="muted">Loading the board…</p>';
@@ -1206,20 +1214,36 @@ async function renderFriends(){
   const[b,f]=await Promise.all([sb.rpc("get_board",{p_week:A}),sb.rpc("get_feed")]);
   if(!showFriends)return;
   if(b.error||f.error){frEl.innerHTML='<p class="muted">Couldn\'t load the board. Check your internet connection, then tap Friends again.</p>';return;}
+  frData={A,board:b.data||[],feed:f.data||[]};drawFriends();
+}
+function drawFriends(){
+  if(!frData)return;const{A,board,feed}=frData;
   const days=d=>Math.round((parse(today())-parse(d))/864e5);
-  const rows=(b.data||[]).map((p,i)=>`<div class="brow ${p.me?"me":""}"><span class="rk">${i+1}</span><span class="av">${esc(initialsOf(p.name))}</span>
-      <div class="who"><b>${esc(p.name)}${p.me?" (you)":""}</b><span>${p.workouts?`${p.workouts} workout${p.workouts===1?"":"s"} · goal ${int(p.goal)}${p.workouts>=p.goal?" ✓":""}`
-        :p.last_workout?`last trained ${days(p.last_workout)===0?"today":days(p.last_workout)===1?"yesterday":days(p.last_workout)+" days ago"}`:"no workouts yet"}</span></div>
-      <span class="stk">${p.streak?`🔥 ${int(p.streak)}`:""}</span></div>`).join("");
-  const items=[];for(const x of f.data||[]){const who=x.me?"You":esc(x.name.split(/\s+/)[0]);
-    if(x.kind==="joined"){items.push([x.at,`<b>${esc(x.name)} joined Gym Log</b><span>${ago(x.at)}</span>`]);continue;}
-    const prs=Array.isArray(x.prs)?x.prs:[];
-    items.push([x.at,`<b>${who} finished ${esc(x.day_name)}</b><span>${int(x.exercises)} exercise${int(x.exercises)===1?"":"s"}${prs.length?` · 🏆 ${prs.length} PR${prs.length===1?"":"s"}`:""} · ${ago(x.at)}</span>`]);
-    for(const pr of prs)items.push([x.at,`<b>${who} hit a PR</b><span>${esc(pr)} · ${ago(x.at)}</span>`]);}
-  frEl.innerHTML=`<label class="l" style="margin-top:0">Board · ${rangeText(A,ymd(addDays(parse(A),6)))}</label>${rows||'<p class="muted">Nobody here yet.</p>'}
-    <label class="l">Activity</label>${items.map(([,h])=>`<div class="feed">${h}</div>`).join("")||'<p class="muted">Finished workouts and PRs from the last 30 days show here.</p>'}
+  const first=x=>x.me?"You":esc(String(x.name).split(/\s+/)[0]);
+  const prsOf=x=>Array.isArray(x.prs)?x.prs.filter(v=>typeof v==="string"):[];
+  // One person's activity: finished workouts (with their PRs) and joining, newest first.
+  const activity=who=>{const list=feed.filter(x=>x.who===who);
+    if(!list.length)return'<p class="muted">No workouts in the last 30 days.</p>';
+    return list.map(x=>x.kind==="joined"?`<div class="feed"><b>Joined Gym Log</b><span>${ago(x.at)}</span></div>`
+      :`<div class="feed"><b>Finished ${esc(x.day_name)}</b><span>${int(x.exercises)} exercise${int(x.exercises)===1?"":"s"} · ${ago(x.at)}</span>${prsOf(x).map(pr=>`<span class="prl">🏆 ${esc(pr)}</span>`).join("")}</div>`).join("");};
+  const rows=board.map((p,i)=>{const open=p.who&&p.who===frOpen;
+    return `<button class="brow ${p.me?"me":""} ${open?"open":""}" data-who="${esc(p.who||"")}" aria-expanded="${open}"><span class="rk">${i+1}</span><span class="av">${esc(initialsOf(p.name))}</span>
+      <span class="who"><b>${esc(p.name)}${p.me?" (you)":""}</b><span>${p.workouts?`${int(p.workouts)} workout${p.workouts===1?"":"s"} · goal ${int(p.goal)}${p.workouts>=p.goal?" ✓":""}`
+        :p.last_workout?`last trained ${days(p.last_workout)===0?"today":days(p.last_workout)===1?"yesterday":days(p.last_workout)+" days ago"}`:"no workouts yet"}</span></span>
+      <span class="stk">${p.streak?`🔥 ${int(p.streak)}`:""}</span><span class="chev" aria-hidden="true">${open?"▾":"▸"}</span></button>
+      ${open?`<div class="bact">${activity(p.who)}</div>`:""}`;}).join("");
+  // Achievements: weekly goals hit this week, then PRs newest first.
+  const ach=[];
+  for(const p of board)if(p.workouts&&p.workouts>=p.goal)ach.push(`<div class="feed"><b>${first(p)} hit ${p.me?"your":"their"} weekly goal</b><span>${int(p.workouts)} of ${int(p.goal)} workouts${p.streak?` · 🔥 ${int(p.streak)}-week streak`:""}</span></div>`);
+  for(const x of feed)if(x.kind==="workout")for(const pr of prsOf(x))ach.push(`<div class="feed"><b>${first(x)} hit a PR</b><span>${esc(pr)} · ${ago(x.at)}</span></div>`);
+  frEl.innerHTML=`<label class="l" style="margin-top:0">Board · ${rangeText(A,ymd(addDays(parse(A),6)))}</label>
+    ${rows?`<p class="muted" style="font-size:12px;margin:-2px 0 8px">Tap someone to see their workouts.</p>${rows}`:'<p class="muted">Nobody here yet.</p>'}
+    <label class="l">Achievements</label>${ach.slice(0,40).join("")||'<p class="muted">PRs and weekly goals hit show here.</p>'}
     <p class="muted" style="font-size:12px;margin-top:14px">Everyone on Gym Log sees this board: names, weekly workouts, streaks, finished workouts and PRs. Your full logs, notes, bodyweight and profile stay private.</p>`;
 }
+frEl.addEventListener("click",e=>{const b=e.target.closest(".brow[data-who]");if(!b||!b.dataset.who)return;
+  frOpen=frOpen===b.dataset.who?null:b.dataset.who;drawFriends();
+  frEl.querySelector(`.brow[data-who="${CSS.escape(b.dataset.who)}"]`)?.focus();});
 document.getElementById("wkPrev").onclick=()=>{weekOff--;renderWeek();};
 document.getElementById("wkNext").onclick=()=>{if(weekOff<0){weekOff++;renderWeek();}};
 document.getElementById("wkLog").addEventListener("click",e=>{
