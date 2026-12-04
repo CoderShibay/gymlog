@@ -49,7 +49,7 @@ header h1{font-size:17px;margin:0;flex:1}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .chip.done{border-color:var(--good);color:var(--good)}.chip.done.on{background:var(--good);color:#04130b;border-color:var(--good)}
 .chip small{font-size:11px;opacity:.85}
-.setsw{gap:6px;margin:0 0 8px}.setsw .muted{font-size:13px;margin-right:4px}.setsw .chip{min-width:36px;min-height:32px}
+.setsw{gap:6px;margin:0 0 14px;flex-wrap:wrap}.setsw .muted{font-size:12px;margin-left:4px}.setsw .chip{min-height:36px}
 .chip.p{background:rgba(255,77,61,.2);color:#ff8a7f;border-color:transparent}
 .chip.s{background:rgba(255,178,61,.16);color:#ffc976;border-color:transparent}
 .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
@@ -250,7 +250,6 @@ nav.tabs{display:none}
     <div class="viewer" id="v-work"></div>
     <div class="pad">
       <div class="row" style="margin-bottom:6px"><div class="chips" id="dayChips"></div><span style="margin-left:auto" class="row"><button class="link" id="toToday" hidden>Today</button><input type="date" class="datein" id="workDate"></span></div>
-      <div class="row setsw" role="group" aria-label="Sets per exercise"><span class="muted">Sets per exercise</span><button class="chip" data-sets="1" aria-pressed="false">1</button><button class="chip" data-sets="2" aria-pressed="false">2</button></div>
       <div class="prog" id="workProg"><div class="row"><b id="progTxt"></b><span class="muted" id="progLeft" style="margin-left:auto"></span></div><div class="bar"><i id="progBar"></i></div></div>
       <div class="muted" id="workHint" style="margin-bottom:10px"></div>
       <div id="exList"></div>
@@ -293,6 +292,8 @@ nav.tabs{display:none}
     <h2>Exercises &amp; Links</h2>
     <div class="pad">
       <div id="daysEd"></div>
+      <label class="l">Sets per exercise</label>
+      <div class="row setsw" role="group" aria-label="Sets per exercise"><button class="chip" data-sets="1" aria-pressed="false">1 set</button><button class="chip" data-sets="2" aria-pressed="false">2 sets</button><span class="muted">for every exercise, in every workout</span></div>
       <div id="exForm"></div>
       <label class="l">All exercises: tap a day to add</label>
       <input class="field" id="exSearch" placeholder="Search…">
