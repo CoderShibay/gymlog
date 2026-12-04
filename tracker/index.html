@@ -47,6 +47,9 @@ header h1{font-size:17px;margin:0;flex:1}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chip.done{border-color:var(--good);color:var(--good)}.chip.done.on{background:var(--good);color:#04130b;border-color:var(--good)}
+.chip small{font-size:11px;opacity:.85}
+.setsw{gap:6px;margin:0 0 8px}.setsw .muted{font-size:13px;margin-right:4px}.setsw .chip{min-width:36px;min-height:32px}
 .chip.p{background:rgba(255,77,61,.2);color:#ff8a7f;border-color:transparent}
 .chip.s{background:rgba(255,178,61,.16);color:#ffc976;border-color:transparent}
 .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
@@ -247,6 +250,7 @@ nav.tabs{display:none}
     <div class="viewer" id="v-work"></div>
     <div class="pad">
       <div class="row" style="margin-bottom:6px"><div class="chips" id="dayChips"></div><span style="margin-left:auto" class="row"><button class="link" id="toToday" hidden>Today</button><input type="date" class="datein" id="workDate"></span></div>
+      <div class="row setsw" role="group" aria-label="Sets per exercise"><span class="muted">Sets per exercise</span><button class="chip" data-sets="1" aria-pressed="false">1</button><button class="chip" data-sets="2" aria-pressed="false">2</button></div>
       <div class="prog" id="workProg"><div class="row"><b id="progTxt"></b><span class="muted" id="progLeft" style="margin-left:auto"></span></div><div class="bar"><i id="progBar"></i></div></div>
       <div class="muted" id="workHint" style="margin-bottom:10px"></div>
       <div id="exList"></div>
@@ -540,6 +544,7 @@ function clean(st){
   const n={};for(const[k,v]of Object.entries(se.dayNames||{}))if(typeof v==="string")n[k]=v.slice(0,24);se.dayNames=n;
   if(!Array.isArray(se.dayOrder))delete se.dayOrder;else se.dayOrder=se.dayOrder.filter(v=>typeof v==="string");
   if("weekSummary" in se)se.weekSummary=se.weekSummary!==false;
+  if("setsPer" in se)se.setsPer=se.setsPer===1?1:2;
   for(const k of["keyU","dayU","dayDel"]){const o={};for(const[i,t]of Object.entries(se[k]||{}))if(Number.isFinite(+t))o[i]=+t;se[k]=o;}
   return st;
 }
@@ -754,11 +759,14 @@ function lastLines(exId,beforeSession){
   for(let i=list.length-1;i>=0;i--){const e=list[i].entries.find(e=>e.exId===exId&&entryDone(e));if(e)return{date:list[i].date,lines:doneLines(e)};}
   return null;
 }
+const setsPer=()=>S.settings?.setsPer===1?1:2;
 function newEntry(exId,session){
   const last=lastLines(exId,session);
-  // Last time's numbers, topped up to at least two lines (like the sheet's heavy + lighter rows).
-  const lines=last?last.lines.map(l=>({kg:l.kg,reps:l.reps,sets:l.sets,done:false})):[];
-  while(lines.length<2)lines.push({kg:"",reps:"",sets:"",done:false});
+  // Last time's numbers, topped up to the chosen number of sets: two (a heavy and a lighter one, like the
+  // sheet) or one (only the first, heavy set).
+  const n=setsPer();let lines=last?last.lines.map(l=>({kg:l.kg,reps:l.reps,sets:l.sets,done:false})):[];
+  if(n===1)lines=lines.slice(0,1);
+  while(lines.length<n)lines.push({kg:"",reps:"",sets:"",done:false});
   return {exId,lines,note:"",doneAt:null};
 }
 
@@ -915,7 +923,9 @@ vWeek.base=vHeat.base=0x4a2a28;
 /* ---------- 1. workout column ---------- */
 const exListEl=document.getElementById("exList");
 function renderWork(){
-  document.getElementById("dayChips").innerHTML=dayIds().map(d=>`<button class="chip ${d===curDay?"on":""}" data-day="${esc(d)}">${esc(dayName(d))}</button>`).join("");
+  document.getElementById("dayChips").innerHTML=dayIds().map(d=>{const s=doneThisWeek(d,cur.date);
+    return `<button class="chip ${d===curDay?"on":""} ${s?"done":""}" data-day="${esc(d)}" aria-label="${esc(dayName(d))}${s?`, done ${fmt(s.date)}`:""}">${esc(dayName(d))}${s?` <small>✓ ${parse(s.date).toLocaleDateString(undefined,{weekday:"short",day:"numeric"})}</small>`:""}</button>`;}).join("");
+  document.querySelectorAll(".setsw [data-sets]").forEach(b=>{const on=+b.dataset.sets===setsPer();b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
   const wd=document.getElementById("workDate"),past=cur.date!==today();
   wd.value=cur.date;wd.max=today();document.getElementById("toToday").hidden=!past;
   // How far through today's workout: exercises ticked done out of everything in it.
@@ -924,7 +934,8 @@ function renderWork(){
   document.getElementById("progLeft").textContent=total&&doneN===total?"All done 💪":`${total-doneN} to go`;
   document.getElementById("progBar").style.width=total?`${doneN/total*100}%`:"0";
   const hint=document.getElementById("workHint");hint.classList.toggle("past",past);
-  hint.textContent=(past?`Logging for ${fmt(cur.date)}, not today. `:"")+(cur._draft?"Numbers are filled in from last time. Tap ✓ when you finish an exercise.":"Saved. Tap an exercise to see its muscles.");
+  const thisWk=past&&!cur._draft&&cur.date>=ymd(weekStart(new Date()));
+  hint.textContent=thisWk?`Done on ${fmt(cur.date)}. It stays marked until the week ends on Saturday. Tap Today to do ${dayName(cur.day)} again today.`:(past?`Logging for ${fmt(cur.date)}, not today. `:"")+(cur._draft?"Numbers are filled in from last time. Tap ✓ when you finish an exercise.":"Saved. Tap an exercise to see its muscles.");
   // Ticked exercises float to the top in the order they were finished; the rest keep plan order.
   const order=cur.entries.map((e,i)=>i).sort((a,b)=>{const A=cur.entries[a].doneAt,B=cur.entries[b].doneAt;return A&&B?A-B:A?-1:B?1:a-b;});
   const rank={};order.filter(i=>cur.entries[i].doneAt).forEach((i,n)=>rank[i]=n+1);
@@ -961,15 +972,39 @@ function workLooks(){
   else{const p=new Set(),s=new Set();shown.forEach(e=>{const x=ex(e.exId);if(x){x.p.forEach(k=>p.add(k));x.s.forEach(k=>s.add(k));}});
     vWork.set(k=>p.has(k)?{c:"#ff3b2f",e:.35}:s.has(k)?{c:"#ffb23d",e:.12}:null);}
 }
-document.getElementById("dayChips").addEventListener("click",e=>{const d=e.target.dataset.day;if(d)openDay(d,cur.date);});
+// A day done this week stays marked (✓ and its date) until the week ends on Saturday night; tapping it
+// opens that workout. A day not done yet this week opens today (or the date picked by hand).
+let datePicked=false;
+function doneThisWeek(d,ref=today()){const A=ymd(weekStart(parse(ref))),B=ymd(addDays(parse(A),6));
+  return S.sessions.filter(s=>s.day===d&&s.date>=A&&s.date<=B&&s.date<=today()&&workedOut(s)).sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:(y.start||0)-(x.start||0))[0]||null;}
+document.getElementById("dayChips").addEventListener("click",e=>{const d=e.target.closest("[data-day]")?.dataset.day;if(!d)return;
+  const s=doneThisWeek(d,cur.date);openDay(d,s?s.date:datePicked?cur.date:today());});
+// On opening the app: today's workout if there is one, else the next day not done this week, else the latest done.
+function startDay(){
+  const t=S.sessions.filter(s=>s.date===today()&&S.days[s.day]).at(-1);if(t)return openDay(t.day,today());
+  const next=dayIds().find(d=>!doneThisWeek(d));if(next)return openDay(next,today());
+  const s=dayIds().map(d=>doneThisWeek(d)).filter(Boolean).sort((x,y)=>x.date<y.date?1:-1)[0];
+  openDay(s?s.day:dayIds()[0],s?s.date:today());
+}
+document.querySelector(".setsw").addEventListener("click",e=>{
+  const n=+e.target.closest("[data-sets]")?.dataset.sets;if(!n||n===setsPer())return;
+  setSetting("setsPer",n);
+  // The open workout follows straight away; sets already ticked done are kept.
+  let changed=false;
+  for(const en of cur.entries){
+    if(n===1&&en.lines.length>1){const keep=[en.lines[0],...en.lines.slice(1).filter(l=>l.done)];if(keep.length!==en.lines.length){en.lines=keep;changed=true;}}
+    if(n===2&&en.lines.length<2){en.lines.push({kg:"",reps:"",sets:"",done:false});changed=true;}
+  }
+  if(changed&&!cur._draft)touch();renderWork();
+});
 // Changing the date: a not-yet-saved workout just switches day; a saved one is moved to that date.
 document.getElementById("workDate").addEventListener("change",e=>{
   const d=e.target.value;if(!d||d===cur.date)return;
-  if(cur._draft){openDay(curDay,d);return;}
+  if(cur._draft){datePicked=d!==today();openDay(curDay,d);return;}
   if(!confirm(`Move this ${dayName(cur.day)} workout to ${fmt(d)}?`)){e.target.value=cur.date;return;}
   cur.date=d;workDate=d;touch();renderWork();
 });
-document.getElementById("toToday").addEventListener("click",()=>openDay(curDay,today()));
+document.getElementById("toToday").addEventListener("click",()=>{datePicked=false;openDay(curDay,today());});
 let stopwatch=null;
 exListEl.addEventListener("click",e=>{
   const card=e.target.closest(".ex");if(!card)return;const i=+card.dataset.i,en=cur.entries[i],act=e.target.closest("[data-act]")?.dataset.act;
@@ -1188,7 +1223,7 @@ document.getElementById("wkPrev").onclick=()=>{weekOff--;renderWeek();};
 document.getElementById("wkNext").onclick=()=>{if(weekOff<0){weekOff++;renderWeek();}};
 document.getElementById("wkLog").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.date){openDay(curDay,b.dataset.date);showTab("c-work");return;}
+  if(b.dataset.date){datePicked=b.dataset.date!==today();openDay(curDay,b.dataset.date);showTab("c-work");return;}
   if(b.dataset.id){reviewId=b.dataset.id;renderReview();showTab("c-review");}
 });
 
@@ -1912,7 +1947,7 @@ if(appCan("bootOk"))app("bootOk"); // the app's pages loaded and started; tells 
 await authGate();
 await load();
 new ResizeObserver(()=>drawChart()).observe(document.getElementById("chart"));
-openDay(dayIds()[0]);
+startDay();
 renderAll();
 let tab="c-work";try{tab=localStorage.getItem("gl-tab")||tab;}catch(e){}
 showTab(tab);
