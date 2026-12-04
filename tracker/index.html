@@ -925,7 +925,7 @@ vWeek.base=vHeat.base=0x4a2a28;
 const exListEl=document.getElementById("exList");
 function renderWork(){
   document.getElementById("dayChips").innerHTML=dayIds().map(d=>{const s=doneThisWeek(d,cur.date);
-    return `<button class="chip ${d===curDay?"on":""} ${s?"done":""}" data-day="${esc(d)}" aria-label="${esc(dayName(d))}${s?`, done ${fmt(s.date)}`:""}">${esc(dayName(d))}${s?` <small>✓ ${parse(s.date).toLocaleDateString(undefined,{weekday:"short",day:"numeric"})}</small>`:""}</button>`;}).join("");
+    return `<button class="chip ${d===curDay?"on":""} ${s?"done":""}" data-day="${esc(d)}" aria-label="${esc(dayName(d))}${s?`, done ${fmt(s.date)}`:""}">${esc(dayName(d))}${s?" ✓":""}</button>`;}).join("");
   document.querySelectorAll(".setsw [data-sets]").forEach(b=>{const on=+b.dataset.sets===setsPer();b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
   const wd=document.getElementById("workDate"),past=cur.date!==today();
   wd.value=cur.date;wd.max=today();document.getElementById("toToday").hidden=!past;
