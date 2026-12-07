@@ -42,7 +42,13 @@ header h1{font-size:17px;margin:0;flex:1}
 .viewer .vmode button{border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:999px;font-size:12px}
 .viewer .vmode button.on{background:var(--text);color:var(--bg)}
 .viewer .vnote{position:absolute;left:0;right:0;top:50%;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
-.viewer .tip{position:absolute;left:10px;top:10px;background:rgba(13,16,20,.85);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:12px;display:none}
+.viewer .vlabels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.viewer .vlabels line{stroke:#fff;stroke-width:1;opacity:.85}.viewer .vlabels circle{fill:#fff}
+.viewer .vlabels text{fill:#fff;font-size:11px;font-weight:600;paint-order:stroke;stroke:#0a0c10;stroke-width:3px;stroke-linejoin:round}
+.viewer .vlabels tspan{fill:#ffd27a}
+.viewer .vsets{position:absolute;left:10px;bottom:10px;z-index:2;border:1px solid var(--line);background:rgba(13,16,20,.85);color:var(--muted);padding:6px 14px;border-radius:999px;font-size:12px;min-height:32px}
+.viewer .vsets.on{background:var(--text);color:var(--bg)}
+.viewer .tip{position:absolute;left:10px;top:50px;background:rgba(13,16,20,.85);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:12px;display:none}
 .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;min-height:48px}
 .prow.on{border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
 .prow small{display:block;font-size:12px;color:var(--muted)}
@@ -926,11 +932,19 @@ if(!LAYERS.some(([k])=>k===layer))layer="surface";
 function setLayer(k){layer=k;try{localStorage.setItem("gl-layer",k);}catch(e){}
   for(const v of VIEWERS){v.el.querySelectorAll("[data-layer]").forEach(b=>{const on=b.dataset.layer===k;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});v.apply();}}
 class Viewer{
-  constructor(el,{bloom=false,onTap=null}={}){
-    this.el=el;this.bloom=bloom;this.onTap=onTap;this.looks=()=>null;this.visible=false;VIEWERS.push(this);
+  constructor(el,{bloom=false,onTap=null,labels=null}={}){
+    this.el=el;this.bloom=bloom;this.onTap=onTap;this.labels=labels;this.looks=()=>null;this.visible=false;VIEWERS.push(this);
     el.innerHTML='<div class="vmsg">Loading 3D body…</div><div class="tip"></div><button class="vreset" title="Center the body">⌖</button>'+
       `<div class="vlayer" role="group" aria-label="Muscle layer">${LAYERS.map(([k,l])=>`<button data-layer="${k}" class="${k===layer?"on":""}" aria-pressed="${k===layer}">${l}</button>`).join("")}</div>`;
     el.querySelector(".vlayer").addEventListener("click",e=>{const k=e.target.closest("[data-layer]")?.dataset.layer;if(k)setLayer(k);});
+    // "Sets": numbers on the body, each on a line from the muscle, following the body as it turns.
+    if(labels){
+      try{this.showLabels=localStorage.getItem("gl-sets")==="1";}catch(e){this.showLabels=false;}
+      el.insertAdjacentHTML("beforeend",`<svg class="vlabels" aria-hidden="true"></svg><button class="vsets ${this.showLabels?"on":""}" aria-pressed="${this.showLabels}">Sets</button>`);
+      this.svg=el.querySelector(".vlabels");
+      el.querySelector(".vsets").addEventListener("click",e=>{this.showLabels=!this.showLabels;try{localStorage.setItem("gl-sets",this.showLabels?"1":"0");}catch(x){}
+        e.currentTarget.classList.toggle("on",this.showLabels);e.currentTarget.setAttribute("aria-pressed",String(this.showLabels));this.lastLab="";if(!this.showLabels)this.svg.innerHTML="";});
+    }
     this.tip=el.querySelector(".tip");
     el.querySelector(".vreset").addEventListener("click",()=>this.recenter());
     new IntersectionObserver(es=>{this.visible=es[0].isIntersecting;if(this.visible)this.init();}).observe(el);
@@ -953,6 +967,12 @@ class Viewer{
         this.meshes=ps.map(p=>{const m=new THREE.Mesh(p.geo,new THREE.MeshStandardMaterial({color:0xa8504a,roughness:.55,metalness:.05}));m.userData.key=p.key;m.userData.outer=OUTER.has(p.name);scene.add(m);return m;});
         const bb=new THREE.Box3();this.meshes.forEach(m=>bb.expandByObject(m));
         const c=bb.getCenter(new THREE.Vector3()),size=bb.getSize(new THREE.Vector3());
+        this.center=c;this.size=size;
+        if(this.labels){ // one anchor per muscle group and body side (centre of its surface)
+          const acc={};for(const m of this.meshes){const k=m.userData.key;if(!k)continue;const pos=m.geometry.attributes.position,ix=m.geometry.index?.array;
+            const n=ix?ix.length:pos.count;for(let i=0;i<n;i+=3){const v=ix?ix[i]:i,x=pos.getX(v),sd=x<c.x?0:1,a=(acc[k]??=[[0,0,0,0],[0,0,0,0]])[sd];a[0]+=x;a[1]+=pos.getY(v);a[2]+=pos.getZ(v);a[3]++;}}
+          this.anchors={};for(const[k,sides]of Object.entries(acc))this.anchors[k]=sides.filter(a=>a[3]).map(a=>new THREE.Vector3(a[0]/a[3],a[1]/a[3],a[2]/a[3]));
+        }
         const ctl=this.ctl=new OrbitControls(cam,r.domElement);ctl.target.copy(c);ctl.enableDamping=true;ctl.enablePan=false;
         ctl.minDistance=size.y*.25;ctl.maxDistance=size.y*4;cam.position.set(c.x,c.y,c.z+size.y*1.9);ctl.update();
         this.home={pos:cam.position.clone(),target:ctl.target.clone()};
@@ -965,7 +985,7 @@ class Viewer{
           if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
           const b=r.domElement.getBoundingClientRect();pt.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(pt,cam);
           const hit=ray.intersectObjects(this.meshes,false).find(h=>h.object.userData.key);
-          if(hit)this.showTip(hit.object.userData.key);
+          if(hit&&this.onTap)this.showTip(hit.object.userData.key);
         });
         this.apply();
         const clock=new THREE.Clock();
@@ -979,9 +999,40 @@ class Viewer{
             if(t===1)this.glide=null;
           }
           ctl.update();this.comp?this.comp.render():r.render(scene,cam);
+          if(this.showLabels)this.drawLabels();
         });
       }catch(e){console.error(e);const m=this.el.querySelector(".vmsg");if(m)m.textContent="3D body couldn't load. Try reopening the app.";}
     })());
+  }
+  /* Labels sit in two columns beside the body, each joined to its muscle by a white line with round ends.
+     Only muscles facing the viewer are labelled, labels never overlap, and when space runs out the
+     muscles with the most sets win. Redrawn only when the view or the numbers change. */
+  drawLabels(){
+    if(!this.anchors)return;const W=this.el.clientWidth,H=this.el.clientHeight,cam=this.cam,T=this.THREE;
+    const vals=this.labels()||{},sig=cam.position.toArray().map(v=>v.toFixed(3)).join()+W+"x"+H+JSON.stringify(vals)+layer;
+    if(sig===this.lastLab)return;this.lastLab=sig;
+    const dir=cam.position.clone().sub(this.ctl.target).normalize(),cs=this.center.clone().project(cam),cx=(cs.x+1)/2*W,tol=this.size.y*.02;
+    const items=[];
+    for(const[k,v]of Object.entries(vals)){if(!(v>0)||!this.anchors[k])continue;
+      let best=null,bf=-Infinity;for(const a of this.anchors[k]){const f=a.clone().sub(this.center).dot(dir);if(f>bf){bf=f;best=a;}}
+      if(bf<-tol)continue; // on the far side of the body
+      const p=best.clone().project(cam);if(p.z>1)continue;
+      items.push({k,v,x:(p.x+1)/2*W,y:(1-p.y)/2*H});}
+    // Keep clear of the layer buttons (top) and the Sets button (bottom); fewer labels on a phone.
+    const gap=18,top=52,bot=H-50,cap=Math.max(1,Math.min(W<520?8:12,Math.floor((bot-top)/gap)+1)),out=[];
+    const tw=i=>(NAMES[i.k].length+5)*6.3;
+    for(const left of[true,false]){
+      let col=items.filter(i=>(i.x<cx)===left).sort((a,b)=>b.v-a.v).slice(0,cap).sort((a,b)=>a.y-b.y);
+      let y=top;for(const i of col){i.ly=Math.max(i.y,y);y=i.ly+gap;}
+      if(y-gap>bot)for(let j=col.length-1,lim=bot;j>=0;j--){col[j].ly=Math.min(col[j].ly,lim);lim=col[j].ly-gap;}
+      if(!col.length)continue;
+      const need=Math.max(...col.map(tw))+8;
+      const edge=left?Math.max(need,Math.min(...col.map(i=>i.x))-22):Math.min(W-need,Math.max(...col.map(i=>i.x))+22);
+      for(const i of col)out.push({...i,lx:edge,left});
+    }
+    this.svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    this.svg.innerHTML=out.map(i=>`<line x1="${i.x.toFixed(1)}" y1="${i.y.toFixed(1)}" x2="${i.lx.toFixed(1)}" y2="${i.ly.toFixed(1)}"/><circle cx="${i.x.toFixed(1)}" cy="${i.y.toFixed(1)}" r="2.4"/><circle cx="${i.lx.toFixed(1)}" cy="${i.ly.toFixed(1)}" r="2.4"/>`+
+      `<text x="${(i.lx+(i.left?-6:6)).toFixed(1)}" y="${(i.ly+4).toFixed(1)}" text-anchor="${i.left?"end":"start"}">${esc(NAMES[i.k])} <tspan>${fmtSets(Math.round(i.v*10)/10)}</tspan></text>`).join("");
   }
   // Glide back to the starting front view.
   recenter(){
@@ -1004,7 +1055,7 @@ class Viewer{
   showTip(key){const t=this.onTap?this.onTap(key):NAMES[key];this.tip.textContent=t;this.tip.style.display="block";clearTimeout(this.tt);this.tt=setTimeout(()=>this.tip.style.display="none",2500);}
 }
 const vWork=new Viewer(document.getElementById("v-work"),{bloom:true,onTap:k=>{const n=(cur?.entries||[]).filter(e=>ex(e.exId)&&(ex(e.exId).p.includes(k)||ex(e.exId).s.includes(k))).length;return `${NAMES[k]} · ${n} exercise${n===1?"":"s"} today`;}});
-const vWeek=new Viewer(document.getElementById("v-week"),{onTap:k=>{const n=weekSets()[k]||0;return `${NAMES[k]} · ${fmtSets(n)} set${n===1?"":"s"} this week · ${band(n).name}`;}});
+const vWeek=new Viewer(document.getElementById("v-week"),{labels:()=>{const s=weekSets();return wkFocus?{[wkFocus]:s[wkFocus]||0}:s;}});
 /* Weekly sets per muscle: a set where the muscle is a main target counts 1, a helper set counts ½.
    Bands follow the research on weekly volume (about 10–20 hard sets per muscle a week works best). */
 const BANDS=[{min:30,name:"too much",c:"#ff3b2f",e:.45},{min:20,name:"a lot",c:"#ffa23d",e:.3},{min:10,name:"on target",c:"#3ecf8e",e:.28},{min:.01,name:"low",c:"#5b86b8",e:.12}];
@@ -1016,7 +1067,7 @@ function weekSets(){const t={};
     x.p.forEach(k=>t[k]=(t[k]||0)+n);x.s.forEach(k=>{if(!x.p.includes(k))t[k]=(t[k]||0)+n/2;});}
   return t;}
 let wkFocus=null,wkListOpen=false;
-const vHeat=new Viewer(document.getElementById("v-heat"),{onTap:k=>`${NAMES[k]} · ${Math.round((heatScores()[k]||0)*10)/10} sets`});
+const vHeat=new Viewer(document.getElementById("v-heat"),{labels:()=>heatScores()});
 vWeek.base=vHeat.base=0x4a2a28;
 
 /* ---------- 1. workout column ---------- */
