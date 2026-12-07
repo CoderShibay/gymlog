@@ -366,6 +366,7 @@ const SEED=[
  ["Face Pulls","Pull",["rear-delts","rotator-cuff"],["upper-back","traps"]],
  ["Cable Archer Row","Pull",["lats","upper-back"],["rear-delts","biceps","brachioradialis","traps"]],
  ["Jefferson Curl","Legs",["lower-back","hamstrings"],["glutes","upper-back","traps"]],
+ ["Dumbbell Shoulder Rotations","Pull",["rotator-cuff"],["rear-delts","upper-back"]],
  ["Dumbbell Shrugs","Pull",["traps"],["upper-back","neck","forearm-flexors"]],
  ["Dead Hang","Pull",["forearm-flexors","lats"],["rotator-cuff","upper-back"]],
  ["Wall Angels","Pull",["upper-back","rotator-cuff"],["rear-delts","traps","serratus"]],
@@ -427,6 +428,9 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 
 /* ---------- storage: IndexedDB on this device + the person's Gym Log account (Supabase) ---------- */
 const IN_APP=location.hostname==="gymlog.local";
+// Demo gym: on this Mac only (…/tracker/?demo), a plan from data/demo.json with no sign-in, no sync and
+// no account; each day is logged once this week so the week's muscle map shows the whole plan.
+const DEMO=/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&new URLSearchParams(location.search).has("demo");
 /* Asking the Android app to do something. App 2.5+ takes messages that Android only delivers from this
    page (GymLogMsg); older apps have the GymLogApp bridge. Answers come back as promises. */
 const APPMSG=IN_APP&&window.GymLogMsg?window.GymLogMsg:null;let appSeq=0;const appWait=new Map();
@@ -451,6 +455,7 @@ const APP_VERSION=IN_APP?`android ${window.GymLogApp?.versionName?.()||"2.0"} ·
 // session, the same message at most once every 10 minutes, and nothing while offline.
 const sentErr=new Map();let errCount=0;
 function reportError(kind,err,detail){
+  if(DEMO)return;
   try{
     if(!UID||!navigator.onLine||errCount>=20)return;
     const message=String(err?.message||err||"unknown").slice(0,500),key=kind+"|"+message,t=Date.now();
@@ -631,6 +636,7 @@ let pushTimer=null,pullTimer=null,localRev=0,syncing=false,pending=false;
 const HERE=IN_APP?"saved on phone":"saved here";
 let saveWarned=false;
 function store(){
+  if(DEMO)return Promise.resolve();
   return idb.put(SKEY(),S).then(()=>{saveWarned=false;},e=>{
     setSync("wait","not saved on this device");reportError("storage",e);
     if(!saveWarned){saveWarned=true;alert("Gym Log couldn't save on this device (is the storage full?).\n\nKeep the app open and tap Sync while online, or export a backup from the Exercises tab.");}
@@ -643,6 +649,7 @@ function save(){
   pending=true;clearTimeout(pushTimer);pushTimer=setTimeout(push,1500);
 }
 async function push(){
+  if(DEMO)return;
   pending=false;const rev=localRev;
   try{
     R=await fetchRemote(); // compare with the account as it is now, not an older copy
@@ -659,7 +666,7 @@ let boardSent=null,boardChain=Promise.resolve(),boardTimer=null;
 function publishBoard(){boardChain=boardChain.then(publishNow,publishNow);return boardChain;}
 function publishSoon(){clearTimeout(boardTimer);boardTimer=setTimeout(publishBoard,1500);}
 async function publishNow(){
-  if(!UID||leaving)return;
+  if(!UID||leaving||DEMO)return;
   try{
     const A=ymd(weekStart(new Date())),cutoff=ymd(addDays(new Date(),-30)),t=weekTally(),idOk=id=>/^[A-Za-z0-9_-]{1,40}$/.test(id);
     const done=S.sessions.filter(s=>s.end&&workedOut(s)&&s.date>=cutoff&&idOk(s.id)).sort((x,y)=>y.end-x.end).slice(0,200);
@@ -686,6 +693,7 @@ async function publishNow(){
   }catch(e){reportError("board",e,"publish");}
 }
 async function pull(){
+  if(DEMO)return;
   if(syncing||document.hidden||leaving)return;
   // Don't swap the page under someone's fingers; try again on the next tick.
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
@@ -722,7 +730,17 @@ async function syncNow(){
   }finally{syncing=false;}
 }
 syncEl.addEventListener("click",syncNow);
+function demoState(d){
+  const st=seedState(),a=weekStart(new Date());
+  st.exercises=d.exercises;st.days=d.days;st.daysU=1;st.settingsU=1;
+  st.settings={rest:90,dayNames:d.dayNames,dayOrder:d.dayOrder};
+  st.sessions=d.dayOrder.map((id,i)=>{const t=addDays(a,i).getTime()+9*36e5;
+    return{id:"demo"+i,date:ymd(addDays(a,i)),day:id,start:t,end:t+36e5,rating:null,review:"",u:1,
+      entries:(d.days[id]||[]).filter(x=>d.exercises[x]).map(x=>({exId:x,lines:[{kg:"",reps:"",sets:"",done:true}],note:"",doneAt:t}))};});
+  return st;
+}
 async function load(){
+  if(DEMO){const d=await fetch("../demo/demo.json",{cache:"no-store"}).then(r=>r.json());S=demoState(d);setSync("ok","demo gym");document.title="Gym Log (demo)";return;}
   try{navigator.storage?.persist?.();}catch(e){}
   let local=null;
   try{local=await idb.get(SKEY());}catch(e){}
@@ -1675,6 +1693,7 @@ async function saveProfile(patch){
 const initials=()=>{const w=(ME?.name||ME?.email||"?").trim().split(/[\s@._]+/).filter(Boolean);return((w[0]?.[0]||"?")+(w[1]?.[0]||"")).toUpperCase();};
 // Resolves once someone is signed in and has agreed to the current privacy wording.
 async function authGate(){
+  if(DEMO){UID="demo";ME={id:"demo",name:"Demo gym",email:"demo (offline, nothing is saved to any account)",is_admin:false,research_consent:false,consent_version:CONSENT_V};return;}
   const qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.slice(1));
   const problem=qs.get("error_description")||hs.get("error_description")||qs.get("error")||hs.get("error");
   if(problem)history.replaceState(null,"",location.pathname+(location.hash==="#admin"?"#admin":""));
