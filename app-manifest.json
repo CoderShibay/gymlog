@@ -1,8 +1,8 @@
 {
-"build": "20261208-0017-08502703a1",
+"build": "20261208-0026-32c7e230cf",
 "minShell": 4,
 "files": {
-"tracker/index.html": "0026a017930af5994cd39632c101d44538604af169a7fdc79caad9c736f2af9d",
+"tracker/index.html": "c3861f9eb947328159238b49c588594dbcf27468ac5aa71672170bd346c39343",
 "tracker/terms.html": "0bf85f270e8d604907bf7d5252ffed276feba4c1404a2fa10de9c00249e46b9f",
 "tracker/icon.svg": "7732f46510c57c73c31012649732d026722dff12d9ea41179b2f3e9c047b1d05",
 "tracker/privacy.html": "a138502a6aa2e20ebc0c248ffc668f98223b3b2b1f09ee87fa95fa39a2dfcdd5",

@@ -43,6 +43,12 @@ header h1{font-size:17px;margin:0;flex:1}
 .viewer .vmode button.on{background:var(--text);color:var(--bg)}
 .viewer .vnote{position:absolute;left:0;right:0;top:50%;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 .viewer .tip{position:absolute;left:10px;top:10px;background:rgba(13,16,20,.85);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:12px;display:none}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;min-height:48px}
+.prow.on{border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+.prow small{display:block;font-size:12px;color:var(--muted)}
+.pdetail{border:1px solid var(--accent);border-top:0;border-radius:0 0 12px 12px;padding:10px 10px 12px;margin-bottom:8px}
+.pdetail .chips{margin-bottom:6px}.tablewrap{overflow-x:auto}.tablewrap table{min-width:420px}
+.tt div{font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap}.tt div i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .mbrief{font-size:13px;margin:2px 0}.mbrief b{font-weight:700}
 #wkAll{margin:8px 0 4px}.mlist{display:flex;flex-direction:column;gap:3px}
 .mrow{display:grid;grid-template-columns:110px 1fr 36px;align-items:center;gap:8px;border:1px solid transparent;background:none;border-radius:8px;padding:4px 6px;text-align:left;font:inherit;color:inherit;min-height:32px}
@@ -302,11 +308,8 @@ nav.tabs{display:none}
     <div class="viewer" id="v-heat"></div>
     <div class="legend"><span>less</span><span class="grad"></span><span id="heatMax">more</span></div>
     <div class="pad">
-      <select class="field" id="progEx"></select>
-      <div class="chips" id="metricChips" style="margin-top:8px"></div>
-      <div class="chart" id="chart"><svg id="chartSvg"></svg><div class="tt" id="chartTip"></div></div>
-      <details><summary>Show as table</summary><table id="chartTable"></table></details>
-      <label class="l">Personal records</label><div id="prList"></div>
+      <label class="l" style="margin-top:0">Your exercises · most done first</label>
+      <div id="progList"></div>
     </div>
   </section>
   <!-- 5. Exercises -->
@@ -763,6 +766,7 @@ function demoState(d){
   const st=seedState(),a=weekStart(new Date());
   st.exercises=d.exercises;st.days=d.days;st.daysU=1;st.settingsU=1;
   st.settings={rest:90,dayNames:d.dayNames,dayOrder:d.dayOrder};
+  if(Array.isArray(d.sessions)){st.sessions=d.sessions;return st;} // a real history (local test file only)
   st.sessions=d.dayOrder.map((id,i)=>{const t=addDays(a,i).getTime()+9*36e5;
     return{id:"demo"+i,date:ymd(addDays(a,i)),day:id,start:t,end:t+36e5,rating:null,review:"",u:1,
       entries:(d.days[id]||[]).filter(x=>d.exercises[x]).map(x=>({exId:x,lines:[{kg:"",reps:"",sets:"",done:true}],note:"",doneAt:t}))};});
@@ -1396,18 +1400,28 @@ function renderProgress(){
   const sc=heatScores(),mx=Math.max(0,...Object.values(sc));
   document.getElementById("heatMax").textContent=mx?`more (${Math.round(mx)} sets)`:"more";
   vHeat.set(k=>sc[k]?{c:heatColor(sc[k]/mx),e:.1+.5*sc[k]/mx}:null);
-  const logged=[...new Set(S.sessions.flatMap(s=>s.entries.filter(e=>entryDone(e)).map(e=>e.exId)))].filter(ex);
-  if(!logged.includes(progEx))progEx=logged[0]||null;
-  document.getElementById("progEx").innerHTML=logged.length?logged.map(id=>`<option value="${id}" ${id===progEx?"selected":""}>${esc(ex(id).name)}</option>`).join(""):"<option>No logged exercises yet</option>";
-  const timedEx=progEx&&measureOf(ex(progEx))!=="reps";
-  document.getElementById("metricChips").innerHTML=[["str","Strength"],["kg","Top weight"],["vol","Volume"],["reps",timedEx?"Best time":"Best reps"],["eff","Effort"]].map(([k,l])=>`<button class="chip ${k===metric?"on":""}" data-m="${k}">${l}</button>`).join("");
-  drawChart();
-  const best={};sessionsSorted().forEach(s=>s.entries.forEach(e=>{const b=bestSet(e);if(b&&ex(e.exId)&&(!best[e.exId]||b.score>best[e.exId].score))best[e.exId]={...b,date:s.date};}));
-  document.getElementById("prList").innerHTML=Object.entries(best).sort((a,b)=>b[1].kg-a[1].kg||b[1].score-a[1].score).map(([id,b])=>`<div class="lst"><span class="nm">${esc(ex(id).name)}</span><b>${setText(b)}</b><span class="muted">${fmt(b.date)}</span></div>`).join("")||'<p class="muted">Your best lifts will show up here.</p>';
+  // Exercises you've done, most often first; tap one to open its chart and history underneath.
+  const cnt={},last={};sessionsSorted().forEach(se=>se.entries.forEach(e=>{if(entryDone(e)&&ex(e.exId)){cnt[e.exId]=(cnt[e.exId]||0)+1;last[e.exId]=se.date;}}));
+  const ids=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x]||(last[y]>last[x]?1:-1));
+  if(progEx&&!cnt[progEx])progEx=null;
+  document.getElementById("progList").innerHTML=ids.length?ids.map(id=>{const open=id===progEx;
+    return `<button class="prow ${open?"on":""}" data-ex="${esc(id)}" aria-expanded="${open}"><span><b>${esc(ex(id).name)}</b><small>${cnt[id]} time${cnt[id]===1?"":"s"} · last ${fmt(last[id])}</small></span><span aria-hidden="true">${open?"▾":"▸"}</span></button>
+      ${open?`<div class="pdetail"><div class="chips" id="seriesChips">${SERIES.map(([k,l,c])=>`<button class="chip ${progShow.has(k)?"on":""}" data-s="${k}" aria-pressed="${progShow.has(k)}" style="${progShow.has(k)?`background:${c};border-color:${c};color:#0d1014`:""}">${l}</button>`).join("")}</div>
+        <div class="chart" id="chart"><svg id="chartSvg"></svg><div class="tt" id="chartTip"></div></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 8px">Each line is shown as % of its own best in this period, so all fit on one chart. Tap the chart for the real numbers.</p>
+        <label class="l" style="margin-top:4px">History</label><div class="tablewrap"><table id="chartTable"></table></div></div>`:""}`;}).join("")
+    :'<p class="muted">Finish a workout and your exercises show here.</p>';
+  if(progEx)drawChart();
 }
+const SERIES=[["vol","Volume (kg×reps×sets)","#ff6a4d"],["kg","Kg","#4da3ff"],["reps","Reps","#3ecf8e"],["sets","Sets","#ffb23d"],["eff","Effort","#c58bff"]];
+const progShow=new Set(SERIES.map(x=>x[0]));
+document.getElementById("progList").addEventListener("click",e=>{
+  const c=e.target.closest("[data-s]");
+  if(c){const k=c.dataset.s;progShow.has(k)?progShow.delete(k):progShow.add(k);renderProgress();return;}
+  const r=e.target.closest(".prow");if(!r)return;progEx=progEx===r.dataset.ex?null:r.dataset.ex;renderProgress();
+  if(progEx)document.querySelector(`.prow[data-ex="${CSS.escape(progEx)}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"});
+});
 document.getElementById("periodChips").addEventListener("click",e=>{if(e.target.dataset.p){period=e.target.dataset.p;renderProgress();}});
-document.getElementById("metricChips").addEventListener("click",e=>{if(e.target.dataset.m){metric=e.target.dataset.m;renderProgress();}});
-document.getElementById("progEx").onchange=e=>{progEx=e.target.value;renderProgress();};
 function bucketKey(dstr){const d=parse(dstr);if(period==="week")return ymd(weekStart(d));if(period==="month")return dstr.slice(0,7);if(period==="year")return dstr.slice(0,4);return dstr;}
 const dm=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
 function bucketLabel(k){
@@ -1417,40 +1431,46 @@ function bucketLabel(k){
     return a.getMonth()===z.getMonth()?`${mon(a)} ${a.getDate()}–${z.getDate()}`:`${mon(a)} ${a.getDate()} – ${mon(z)} ${z.getDate()}`;}
   return dm(parse(k));
 }
+// One workout = one point: volume (kg × reps × sets), heaviest kg, most reps (or seconds), total sets, effort.
+function exHistory(id){
+  return sessionsSorted().flatMap(se=>se.entries.filter(e=>e.exId===id&&entryDone(e)).map(e=>{
+    const ls=doneLines(e);if(!ls.length)return null;
+    return{date:se.date,day:se.day,ls,vol:ls.reduce((a,l)=>a+lineVol(l),0),kg:entryMaxKg(e),
+      reps:Math.max(0,...ls.map(l=>isTime(l.reps)?secsOf(l.reps):num(l.reps)||0)),
+      sets:ls.reduce((a,l)=>a+(num(l.sets)||1),0),eff:int(e.effort)||null};}).filter(Boolean));
+}
 function drawChart(){
   const svg=document.getElementById("chartSvg"),tip=document.getElementById("chartTip"),tbl=document.getElementById("chartTable");
-  const W=Math.max(280,svg.clientWidth||340),H=200,L=36,R=12,T=12,B=26;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  if(!svg||!progEx)return;
+  const W=Math.max(280,svg.clientWidth||340),H=210,L=36,R=12,T=12,B=26;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
   const cutoff={day:ymd(addDays(new Date(),-30)),week:ymd(addDays(new Date(),-7*12)),month:ymd(addDays(new Date(),-365)),year:"0000",all:"0000"}[period];
-  const b={},src={},eff={};
-  sessionsSorted().filter(s=>s.date>=cutoff).forEach(s=>s.entries.filter(e=>e.exId===progEx).forEach(e=>{
-    const ls=doneLines(e);if(!ls.length)return;const k=period==="all"?s.date+"#"+s.id:bucketKey(s.date);
-    const bs=bestSet(e);
-    if(metric==="eff"){const v=int(e.effort);if(!v)return;(eff[k]??=[]).push(v);(src[k]??=[]).push(s.date);b[k]=eff[k].reduce((a,c)=>a+c,0)/eff[k].length;return;}
-    const v=metric==="str"?(bs?Math.round(bs.score*10)/10:0):metric==="kg"?entryMaxKg(e):metric==="vol"?ls.reduce((a,l)=>a+lineVol(l),0)
-      :Math.max(0,...ls.map(l=>isTime(l.reps)?secsOf(l.reps):num(l.reps)||0));
-    if(metric==="vol"){b[k]=(b[k]||0)+v;(src[k]??=[]).push(s.date);}
-    else if(b[k]==null||v>b[k]){b[k]=v;src[k]={date:s.date,set:setText(bs)};}}));
-  // Which day(s) and best set each point comes from, so a week label never reads as a workout date.
-  const from=k=>{const x=src[k];if(!x)return"";if(Array.isArray(x))return[...new Set(x)].map(d=>fmt(d)).join(", ");return `${fmt(x.date)}${x.set?" · "+x.set:""}`;};
-  const pts=Object.keys(b).sort().map(k=>({k:k.split("#")[0],v:b[k],from:from(k)}));
-  const tm=measureOf(ex(progEx))!=="reps";
-  const unit=metric==="eff"?"effort (1–10)":metric==="reps"?(tm?"s":"reps"):metric==="str"?(tm?"s":"score"):"kg";
-  tbl.innerHTML=`<tr><th>${period==="all"?"Session":"Period"}</th><th>${unit}</th><th>Workout</th></tr>`+pts.map(p=>`<tr><td>${bucketLabel(p.k)}</td><td>${Math.round(p.v*10)/10}</td><td>${esc(p.from)}</td></tr>`).join("");
-  if(!pts.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="axis" style="font-size:12px">No data for this exercise in this period yet</text>`;tip.style.display="none";return;}
-  const max=Math.max(...pts.map(p=>p.v))||1,step=Math.pow(10,Math.floor(Math.log10(max/4)))||1,nice=[1,2,2.5,5,10].map(m=>m*step).find(s=>max/s<=4)||step*10,top=metric==="eff"?10:(Math.ceil(max/nice)*nice||1);
-  const x=i=>pts.length===1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1),y=v=>T+(H-T-B)*(1-v/top);
-  let g="";for(let v=0;v<=top+1e-9;v+=nice)g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L-6}" y="${y(v)+3}" text-anchor="end">${Math.round(v)}</text>`;
+  const hist=exHistory(progEx),pts=hist.filter(h=>h.date>=cutoff);
+  const tm=measureOf(ex(progEx))!=="reps",ru=tm?"s":"reps";
+  const val=(h,k)=>k==="vol"?Math.round(h.vol):k==="eff"?h.eff:h[k];
+  const show=(k,v)=>v==null?"–":k==="vol"?v.toLocaleString()+" kg":k==="kg"?v+" kg":k==="reps"?v+" "+ru:k==="eff"?v+"/10":String(v);
+  // History: every workout of this exercise, newest first.
+  tbl.innerHTML=`<tr><th>Date</th><th>Day</th><th>Sets done</th><th>Volume</th><th>Effort</th></tr>`+[...hist].reverse().map(h=>`<tr><td>${fmt(h.date)}</td><td>${esc(dayName(h.day))}</td>
+    <td>${h.ls.map(l=>`${esc(l.kg||0)}kg×${esc(bare(l.reps))}${tm?"s":""}×${esc(l.sets||1)}`).join(", ")}</td><td>${h.vol?Math.round(h.vol).toLocaleString():"–"}</td><td>${h.eff?h.eff+"/10":"–"}</td></tr>`).join("");
+  if(!pts.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="axis" style="font-size:12px">No workouts of this exercise in this period</text>`;tip.style.display="none";return;}
+  const on=SERIES.filter(([k])=>progShow.has(k)&&pts.some(h=>val(h,k))),best={};
+  on.forEach(([k])=>best[k]=Math.max(...pts.map(h=>val(h,k)||0))||1);
+  const x=i=>pts.length===1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1),y=f=>T+(H-T-B)*(1-f);
+  let g="";for(const f of[0,.25,.5,.75,1])g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(f)}" y2="${y(f)}"/><text class="axis" x="${L-6}" y="${y(f)+3}" text-anchor="end">${f*100}%</text>`;
   const lab=[0,Math.floor((pts.length-1)/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
-  g+=lab.map(i=>`<text class="axis" x="${x(i)}" y="${H-8}" text-anchor="${pts.length===1?"middle":i===0?"start":i===pts.length-1?"end":"middle"}">${bucketLabel(pts[i].k)}</text>`).join("");
-  g+=`<polyline fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p,i)=>x(i)+","+y(p.v)).join(" ")}"/>`;
-  g+=pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="var(--series)" stroke="var(--panel)" stroke-width="2"/>`).join("");
+  g+=lab.map(i=>`<text class="axis" x="${x(i)}" y="${H-8}" text-anchor="${pts.length===1?"middle":i===0?"start":i===pts.length-1?"end":"middle"}">${dm(parse(pts[i].date))}</text>`).join("");
+  for(const[k,,c]of on){
+    const seg=pts.map((h,i)=>val(h,k)==null?null:[x(i),y(val(h,k)/best[k])]);
+    g+=`<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${seg.filter(Boolean).map(p=>p.join(",")).join(" ")}"/>`;
+    g+=seg.filter(Boolean).map(([px,py])=>`<circle cx="${px}" cy="${py}" r="3.2" fill="${c}" stroke="var(--panel)" stroke-width="1.5"/>`).join("");
+  }
+  if(!on.length)g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="axis" style="font-size:12px">Pick at least one line above</text>`;
   g+=`<line id="xh" class="grid" y1="${T}" y2="${H-B}" style="display:none;stroke:var(--muted)"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="hit"/>`;
   svg.innerHTML=g;
   const xh=svg.querySelector("#xh"),move=e=>{
     const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;let bi=0;pts.forEach((p,i)=>{if(Math.abs(x(i)-px)<Math.abs(x(bi)-px))bi=i;});
-    xh.setAttribute("x1",x(bi));xh.setAttribute("x2",x(bi));xh.style.display="";
-    tip.innerHTML=`<b>${Math.round(pts[bi].v*10)/10} ${unit}</b> · ${esc(pts[bi].from||bucketLabel(pts[bi].k))}`;tip.style.display="block";
-    const tx=x(bi)*r.width/W;tip.style.left=Math.min(r.width-tip.offsetWidth,Math.max(0,tx-tip.offsetWidth/2))+"px";tip.style.top=Math.max(0,y(pts[bi].v)*r.height/H-38)+"px";};
+    xh.setAttribute("x1",x(bi));xh.setAttribute("x2",x(bi));xh.style.display="";const h=pts[bi];
+    tip.innerHTML=`<b>${fmt(h.date)}</b>`+SERIES.map(([k,l,c])=>`<div><i style="background:${c}"></i>${l.split(" ")[0]}: ${show(k,val(h,k))}</div>`).join("");tip.style.display="block";
+    const tx=x(bi)*r.width/W;tip.style.left=Math.min(r.width-tip.offsetWidth,Math.max(0,tx-tip.offsetWidth/2))+"px";tip.style.top="0px";};
   svg.querySelector("#hit").addEventListener("pointermove",move);svg.querySelector("#hit").addEventListener("pointerdown",move);
   svg.querySelector("#hit").addEventListener("pointerleave",()=>{xh.style.display="none";tip.style.display="none";});
 }
@@ -2074,7 +2094,7 @@ function renderAll(){renderWork();renderDaysEditor();renderForm();renderExercise
 if(appCan("bootOk"))app("bootOk"); // the app's pages loaded and started; tells the Android app this build is good
 await authGate();
 await load();
-new ResizeObserver(()=>drawChart()).observe(document.getElementById("chart"));
+new ResizeObserver(()=>drawChart()).observe(document.getElementById("c-prog"));
 startDay();
 renderAll();
 let tab="c-work";try{tab=localStorage.getItem("gl-tab")||tab;}catch(e){}
