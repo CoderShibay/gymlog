@@ -47,6 +47,12 @@ header h1{font-size:17px;margin:0;flex:1}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.datebox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.datebox small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.datebox b{display:block;font-size:20px;line-height:1.2}
+.chips.oneline{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:8px;padding-bottom:2px}
+.chips.oneline::-webkit-scrollbar{display:none}.chips.oneline .chip{flex:none}
+.exl{flex-wrap:wrap}.exl .ddrow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px}.exl .dd{max-width:none}
 .chip.done{border-color:var(--good);color:var(--good)}.chip.done.on{background:var(--good);color:#04130b;border-color:var(--good)}
 .chip small{font-size:11px;opacity:.85}
 .setsw{gap:6px;margin:0 0 14px;flex-wrap:wrap}.setsw .muted{font-size:12px;margin-left:4px}.setsw .chip{min-height:36px}
@@ -254,7 +260,8 @@ nav.tabs{display:none}
     <div class="upd" id="upd" hidden role="status"><div><b></b><small></small></div><button class="go">Download</button><button class="x" aria-label="Hide this update notice">✕</button></div>
     <div class="viewer" id="v-work"></div>
     <div class="pad">
-      <div class="row" style="margin-bottom:6px"><div class="chips" id="dayChips"></div><span style="margin-left:auto" class="row"><button class="link" id="toToday" hidden>Today</button><input type="date" class="datein" id="workDate"></span></div>
+      <div class="datebox"><div><small id="dbWhen">Today</small><b id="dbDate"></b></div><span class="row"><button class="link" id="toToday" hidden>Today</button><input type="date" class="datein" id="workDate" aria-label="Workout date"></span></div>
+      <div class="chips oneline" id="dayChips" role="group" aria-label="Day"></div>
       <div class="prog" id="workProg"><div class="row"><b id="progTxt"></b><span class="muted" id="progLeft" style="margin-left:auto"></span></div><div class="bar"><i id="progBar"></i></div></div>
       <div class="muted" id="workHint" style="margin-bottom:10px"></div>
       <div id="exList"></div>
@@ -740,7 +747,10 @@ function demoState(d){
   return st;
 }
 async function load(){
-  if(DEMO){const d=await fetch("../demo/demo.json",{cache:"no-store"}).then(r=>r.json());S=demoState(d);setSync("ok","demo gym");document.title="Gym Log (demo)";return;}
+  // ?demo shows demo/demo.json; ?demo=claude shows demo/claude.json (another plan to compare).
+  if(DEMO){const v=new URLSearchParams(location.search).get("demo"),name=/^[a-z]{1,20}$/.test(v||"")?v:"demo";
+    const d=await fetch(`../demo/${name}.json`,{cache:"no-store"}).then(r=>r.json());S=demoState(d);
+    const label=name==="demo"?"your plan":`${name}'s plan`;setSync("ok",`demo: ${label}`);document.title=`Gym Log demo (${label})`;return;}
   try{navigator.storage?.persist?.();}catch(e){}
   let local=null;
   try{local=await idb.get(SKEY());}catch(e){}
@@ -813,6 +823,16 @@ function openDay(d,date=workDate){
   cur=S.sessions.find(s=>s.date===date&&s.day===d)||null;
   if(!cur){cur={id:"s"+Date.now(),date,day:d,start:Date.now(),end:null,rating:null,review:"",entries:[]};cur.entries=(S.days[d]||[]).filter(ex).map(id=>newEntry(id,cur));cur._draft=true;}
   selEx=null;renderWork();
+}
+/* The order you tick exercises in becomes that day's plan order, so next time the day opens in the order you
+   actually train; it stays until you train in a different order. Only the latest workout of a day does this
+   (fixing an old one doesn't reshuffle the plan). Each tick time (doneAt) is kept, so the order is also data. */
+function learnOrder(ses){
+  const plan=S.days[ses.day];if(!plan)return;
+  if(S.sessions.some(o=>o!==ses&&o.day===ses.day&&o.date>ses.date))return;
+  const done=ses.entries.filter(e=>e.doneAt&&plan.includes(e.exId)).sort((a,b)=>a.doneAt-b.doneAt).map(e=>e.exId);
+  const next=[...done,...plan.filter(id=>!done.includes(id))];
+  if(next.join()!==plan.join()){S.days[ses.day]=next;markDays(ses.day);}
 }
 function touch(){
   if(cur._draft){delete cur._draft;S.sessions.push(cur);}
@@ -953,6 +973,8 @@ function renderWork(){
     return `<button class="chip ${d===curDay?"on":""} ${s?"done":""}" data-day="${esc(d)}" aria-label="${esc(dayName(d))}${s?`, done ${fmt(s.date)}`:""}">${esc(dayName(d))}${s?" ✓":""}</button>`;}).join("");
   document.querySelectorAll(".setsw [data-sets]").forEach(b=>{const on=+b.dataset.sets===setsPer();b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
   const wd=document.getElementById("workDate"),past=cur.date!==today();
+  document.getElementById("dbDate").textContent=parse(cur.date).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+  document.getElementById("dbWhen").textContent=!past?"Today":!cur._draft&&cur.date>=ymd(weekStart(new Date()))?"Done this week":"Logging for";
   wd.value=cur.date;wd.max=today();document.getElementById("toToday").hidden=!past;
   // How far through today's workout: exercises ticked done out of everything in it.
   const total=cur.entries.filter(e=>ex(e.exId)).length,doneN=cur.entries.filter(e=>ex(e.exId)&&e.doneAt).length;
@@ -1036,7 +1058,7 @@ exListEl.addEventListener("click",e=>{
   const card=e.target.closest(".ex");if(!card)return;const i=+card.dataset.i,en=cur.entries[i],act=e.target.closest("[data-act]")?.dataset.act;
   if(act==="sel"&&!e.target.closest("button")){selEx=selEx===i?null:i;renderWork();return;}
   if(act==="link"){const x=ex(en.exId),u=safeUrl(x.link);if(u){IN_APP?app("openUrl",u):window.open(u,"_blank","noopener");}else setLink(x);return;}
-  if(act==="tick"){en.doneAt=en.doneAt?null:now();if(selEx===i)selEx=null;touch();renderWork();return;}
+  if(act==="tick"){en.doneAt=en.doneAt?null:now();if(selEx===i)selEx=null;learnOrder(cur);touch();renderWork();renderExercises();return;}
   if(act==="rm"){
     if(!confirm(`Remove ${ex(en.exId).name} from ${dayName(cur.day)}?`))return;
     // Removing from the workout also takes it out of that day's plan (the A/B/C marks in Exercises).
@@ -1462,9 +1484,9 @@ daysEd.addEventListener("pointerup",endDrag);daysEd.addEventListener("pointercan
 function renderExercises(){
   const q=document.getElementById("exSearch").value.toLowerCase();
   document.getElementById("allEx").innerHTML=Object.values(S.exercises).filter(x=>x.name.toLowerCase().includes(q)).sort((a,b)=>CATS.indexOf(a.cat)-CATS.indexOf(b.cat)||a.name.localeCompare(b.name)).map(x=>
-    `<div class="lst" data-id="${esc(x.id)}"><span class="nm">${esc(x.name)}<small>${esc(x.cat)}${x.link?" · 🔗 link set":""}</small></span>
-     ${dayIds().map(d=>`<button class="dd ${S.days[d].includes(x.id)?"on":""}" data-d="${esc(d)}" title="${esc(dayName(d))}">${esc(dayName(d))}</button>`).join("")}
-     <button class="icon" data-act="edit" title="Edit, add link">✎</button></div>`).join("");
+    `<div class="lst exl" data-id="${esc(x.id)}"><span class="nm">${esc(x.name)}<small>${esc(x.cat)}${x.link?" · 🔗 link set":""}</small></span>
+     <button class="icon" data-act="edit" title="Edit, add link">✎</button>
+     <div class="ddrow">${dayIds().map(d=>`<button class="dd ${S.days[d].includes(x.id)?"on":""}" data-d="${esc(d)}" title="${esc(dayName(d))}" aria-pressed="${S.days[d].includes(x.id)}">${esc(dayName(d))}</button>`).join("")}</div></div>`).join("");
 }
 document.getElementById("exSearch").oninput=renderExercises;
 document.getElementById("allEx").addEventListener("click",e=>{
