@@ -35,11 +35,20 @@ header h1{font-size:17px;margin:0;flex:1}
 .viewer canvas{display:block;touch-action:none}
 .viewer .vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:20px}
 .viewer .vreset{position:absolute;right:10px;top:10px;z-index:2;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(13,16,20,.85);color:var(--text);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
+.viewer .vlayer{position:absolute;left:10px;top:10px;z-index:2;display:flex;background:rgba(13,16,20,.85);border:1px solid var(--line);border-radius:999px;padding:3px}
+.viewer .vlayer button{border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:999px;font-size:11px;min-height:30px}
+.viewer .vlayer button.on{background:var(--text);color:var(--bg)}
 .viewer .vmode{position:absolute;left:10px;bottom:10px;z-index:2;display:flex;background:rgba(13,16,20,.85);border:1px solid var(--line);border-radius:999px;padding:3px}
 .viewer .vmode button{border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:999px;font-size:12px}
 .viewer .vmode button.on{background:var(--text);color:var(--bg)}
 .viewer .vnote{position:absolute;left:0;right:0;top:50%;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 .viewer .tip{position:absolute;left:10px;top:10px;background:rgba(13,16,20,.85);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:12px;display:none}
+.mbrief{font-size:13px;margin:2px 0}.mbrief b{font-weight:700}
+#wkAll{margin:8px 0 4px}.mlist{display:flex;flex-direction:column;gap:3px}
+.mrow{display:grid;grid-template-columns:110px 1fr 36px;align-items:center;gap:8px;border:1px solid transparent;background:none;border-radius:8px;padding:4px 6px;text-align:left;font:inherit;color:inherit;min-height:32px}
+.mrow.on{border-color:var(--accent)}.mrow .mn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .mb{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.mrow .mb i{display:block;height:100%;border-radius:5px}
+.mrow .mv{font-size:12px;text-align:right;color:var(--muted)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 14px 10px}
 .legend span{display:flex;align-items:center;gap:5px}
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
@@ -280,7 +289,8 @@ nav.tabs{display:none}
     <div id="meView">
     <div class="wk"><button class="icon" id="wkPrev">‹</button><b id="wkLabel"></b><button class="icon" id="wkNext">›</button></div>
     <div class="viewer" id="v-week"></div>
-    <div class="legend"><span><i style="background:#4a2a28"></i>0 times</span><span><i style="background:#ffa23d"></i>1 time</span><span><i style="background:#ff3b2f"></i>2+ times</span></div>
+    <div class="legend" id="wkLegend"></div>
+    <div class="pad" id="wkMus" style="padding-top:0;padding-bottom:0"></div>
     <div class="pad"><div id="goalCard"></div><div class="stats" id="wkStats"></div><div id="wkLog"></div></div>
     </div>
   </section>
@@ -894,18 +904,29 @@ function parts(){
     for(const[name,g]of baked){
       const b=g.boundingBox;
       if(name==="deltoid"){const cx=Math.max(Math.abs(b.min.x),Math.abs(b.max.x))*.82,cz=(b.min.z+b.max.z)/2;
-        res.push(...split(g,(x,y,z)=>{const a=Math.atan2(z-cz,Math.abs(x)-cx)*180/Math.PI;return a>40?"front-delts":a<-40?"rear-delts":"side-delts";}));}
-      else if(name==="pectoralis-major"){const cut=b.max.y-(b.max.y-b.min.y)*.35;res.push(...split(g,(x,y)=>y>cut?"upper-chest":"chest"));}
-      else if(name==="external-oblique"){const r=baked.get("rectus-abdominis")?.boundingBox,rx=r?Math.max(Math.abs(r.min.x),Math.abs(r.max.x)):0;res.push(...split(g,x=>Math.abs(x)<rx?"abs":"obliques"));}
-      else res.push({geo:g,key:KEY[name]||null});
+        res.push(...split(g,(x,y,z)=>{const a=Math.atan2(z-cz,Math.abs(x)-cx)*180/Math.PI;return a>40?"front-delts":a<-40?"rear-delts":"side-delts";}).map(p=>({...p,name})));}
+      else if(name==="pectoralis-major"){const cut=b.max.y-(b.max.y-b.min.y)*.35;res.push(...split(g,(x,y)=>y>cut?"upper-chest":"chest").map(p=>({...p,name})));}
+      else if(name==="external-oblique"){const r=baked.get("rectus-abdominis")?.boundingBox,rx=r?Math.max(Math.abs(r.min.x),Math.abs(r.max.x)):0;res.push(...split(g,x=>Math.abs(x)<rx?"abs":"obliques").map(p=>({...p,name})));}
+      else res.push({geo:g,key:KEY[name]||null,name});
     }
     return res;
   })());
 }
+/* Muscle layers. The outer layer covers deeper muscles: the deltoid hides the rotator cuff, glute max hides
+   glute med, the abs and obliques hide the hip flexors, the gastrocnemius hides the soleus, and so on. */
+const OUTER=new Set(["deltoid","pectoralis-major","gluteus-maximus","trapezius","latissimus-dorsi","external-oblique","rectus-abdominis",
+  "gastrocnemius","biceps-brachii","rectus-femoris","sartorius","tensor-fasciae-latae","sternocleidomastoid","platysma"]);
+const LAYERS=[["surface","Surface"],["see","See-through"],["deep","Deep"]],VIEWERS=[];
+let layer="surface";try{layer=localStorage.getItem("gl-layer")||"surface";}catch(e){}
+if(!LAYERS.some(([k])=>k===layer))layer="surface";
+function setLayer(k){layer=k;try{localStorage.setItem("gl-layer",k);}catch(e){}
+  for(const v of VIEWERS){v.el.querySelectorAll("[data-layer]").forEach(b=>{const on=b.dataset.layer===k;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});v.apply();}}
 class Viewer{
   constructor(el,{bloom=false,onTap=null}={}){
-    this.el=el;this.bloom=bloom;this.onTap=onTap;this.looks=()=>null;this.visible=false;
-    el.innerHTML='<div class="vmsg">Loading 3D body…</div><div class="tip"></div><button class="vreset" title="Center the body">⌖</button>';
+    this.el=el;this.bloom=bloom;this.onTap=onTap;this.looks=()=>null;this.visible=false;VIEWERS.push(this);
+    el.innerHTML='<div class="vmsg">Loading 3D body…</div><div class="tip"></div><button class="vreset" title="Center the body">⌖</button>'+
+      `<div class="vlayer" role="group" aria-label="Muscle layer">${LAYERS.map(([k,l])=>`<button data-layer="${k}" class="${k===layer?"on":""}" aria-pressed="${k===layer}">${l}</button>`).join("")}</div>`;
+    el.querySelector(".vlayer").addEventListener("click",e=>{const k=e.target.closest("[data-layer]")?.dataset.layer;if(k)setLayer(k);});
     this.tip=el.querySelector(".tip");
     el.querySelector(".vreset").addEventListener("click",()=>this.recenter());
     new IntersectionObserver(es=>{this.visible=es[0].isIntersecting;if(this.visible)this.init();}).observe(el);
@@ -925,7 +946,7 @@ class Viewer{
         scene.add(new THREE.HemisphereLight(0xffe8e0,0x301818,2.0));
         const k=new THREE.DirectionalLight(0xffffff,3.2);k.position.set(2,4,3);scene.add(k);
         const rim=new THREE.DirectionalLight(0x88aaff,1.4);rim.position.set(-3,2,-3);scene.add(rim);
-        this.meshes=ps.map(p=>{const m=new THREE.Mesh(p.geo,new THREE.MeshStandardMaterial({color:0xa8504a,roughness:.55,metalness:.05}));m.userData.key=p.key;scene.add(m);return m;});
+        this.meshes=ps.map(p=>{const m=new THREE.Mesh(p.geo,new THREE.MeshStandardMaterial({color:0xa8504a,roughness:.55,metalness:.05}));m.userData.key=p.key;m.userData.outer=OUTER.has(p.name);scene.add(m);return m;});
         const bb=new THREE.Box3();this.meshes.forEach(m=>bb.expandByObject(m));
         const c=bb.getCenter(new THREE.Vector3()),size=bb.getSize(new THREE.Vector3());
         const ctl=this.ctl=new OrbitControls(cam,r.domElement);ctl.target.copy(c);ctl.enableDamping=true;ctl.enablePan=false;
@@ -969,12 +990,28 @@ class Viewer{
       const look=m.userData.key?this.looks(m.userData.key):null,mat=m.material;
       if(look){mat.color.set(look.c);mat.emissive.set(look.c);mat.emissiveIntensity=look.e||0;m.userData.pulse=!!look.pulse;}
       else{mat.color.set(this.base||0xa8504a);mat.emissive.set(0);mat.emissiveIntensity=0;m.userData.pulse=false;}
+      // Layer: outer muscles as glass (See-through) or hidden (Deep), so trained deep muscles show.
+      const glass=layer==="see"&&m.userData.outer;
+      m.visible=!(layer==="deep"&&m.userData.outer);
+      if(mat.transparent!==glass){mat.transparent=glass;mat.needsUpdate=true;}
+      mat.opacity=glass?.14:1;mat.depthWrite=!glass;m.renderOrder=glass?1:0;
     }
   }
   showTip(key){const t=this.onTap?this.onTap(key):NAMES[key];this.tip.textContent=t;this.tip.style.display="block";clearTimeout(this.tt);this.tt=setTimeout(()=>this.tip.style.display="none",2500);}
 }
 const vWork=new Viewer(document.getElementById("v-work"),{bloom:true,onTap:k=>{const n=(cur?.entries||[]).filter(e=>ex(e.exId)&&(ex(e.exId).p.includes(k)||ex(e.exId).s.includes(k))).length;return `${NAMES[k]} · ${n} exercise${n===1?"":"s"} today`;}});
-const vWeek=new Viewer(document.getElementById("v-week"),{onTap:k=>`${NAMES[k]} · hit ${weekCounts()[k]||0}× this week`});
+const vWeek=new Viewer(document.getElementById("v-week"),{onTap:k=>{const n=weekSets()[k]||0;return `${NAMES[k]} · ${fmtSets(n)} set${n===1?"":"s"} this week · ${band(n).name}`;}});
+/* Weekly sets per muscle: a set where the muscle is a main target counts 1, a helper set counts ½.
+   Bands follow the research on weekly volume (about 10–20 hard sets per muscle a week works best). */
+const BANDS=[{min:30,name:"too much",c:"#ff3b2f",e:.45},{min:20,name:"a lot",c:"#ffa23d",e:.3},{min:10,name:"on target",c:"#3ecf8e",e:.28},{min:.01,name:"low",c:"#5b86b8",e:.12}];
+const band=n=>BANDS.find(b=>n>=b.min)||{name:"not trained",c:null};
+const fmtSets=n=>Number.isInteger(n)?String(n):n.toFixed(1);
+function weekSets(){const t={};
+  for(const s of weekSessions())for(const e of s.entries){if(!entryDone(e))continue;const x=ex(e.exId);if(!x)continue;
+    const n=doneLines(e).reduce((a,l)=>a+(num(l.sets)||1),0);
+    x.p.forEach(k=>t[k]=(t[k]||0)+n);x.s.forEach(k=>{if(!x.p.includes(k))t[k]=(t[k]||0)+n/2;});}
+  return t;}
+let wkFocus=null,wkListOpen=false;
 const vHeat=new Viewer(document.getElementById("v-heat"),{onTap:k=>`${NAMES[k]} · ${Math.round((heatScores()[k]||0)*10)/10} sets`});
 vWeek.base=vHeat.base=0x4a2a28;
 
@@ -1231,7 +1268,18 @@ function weekCounts(){const c={};weekSessions().forEach(s=>hitsOf(s).forEach(k=>
 function renderWeek(){
   const[a,b]=weekRange(),ws=weekSessions(),c=weekCounts();
   document.getElementById("wkLabel").textContent=weekOff===0?"This week":`${a.toLocaleDateString(undefined,{day:"numeric",month:"short"})} – ${b.toLocaleDateString(undefined,{day:"numeric",month:"short"})}`;
-  vWeek.set(k=>c[k]>=2?{c:"#ff3b2f",e:.45}:c[k]===1?{c:"#ffa23d",e:.15}:null);
+  const ss=weekSets();
+  vWeek.set(k=>{if(wkFocus&&k!==wkFocus)return null;const b=band(ss[k]||0);return b.c?{c:b.c,e:b.e}:null;});
+  document.getElementById("wkLegend").innerHTML=[...BANDS].reverse().map(b=>`<span><i style="background:${b.c}"></i>${b.name==="low"?"under 10":b.name==="on target"?"10–20 ✓":b.name==="a lot"?"20–30 a lot":"30+ too much"}</span>`).join("")+'<span class="muted">sets a week · helpers count ½</span>';
+  const all=Object.keys(NAMES).map(k=>[k,ss[k]||0]).sort((a,b)=>b[1]-a[1]||NAMES[a[0]].localeCompare(NAMES[b[0]]));
+  const top=all.slice(0,3),bottom=all.slice(-3).reverse(),mx=Math.max(1,...all.map(a=>a[1]));
+  const brief=l=>l.map(([k,n])=>`${esc(NAMES[k])} <b>${fmtSets(n)}</b>`).join(" · ");
+  document.getElementById("wkMus").innerHTML=`<div class="mbrief"><span class="muted">Most</span> ${brief(top)}</div><div class="mbrief"><span class="muted">Least</span> ${brief(bottom)}</div>
+    <button class="btn wide" id="wkAll" aria-expanded="${wkListOpen}">All ${all.length} muscles ${wkListOpen?"▾":"▸"}</button>
+    ${wkListOpen?`<div class="mlist">${all.map(([k,n])=>{const b=band(n);return `<button class="mrow ${wkFocus===k?"on":""}" data-m="${k}" aria-pressed="${wkFocus===k}"><span class="mn">${esc(NAMES[k])}</span><span class="mb"><i style="width:${n/mx*100}%;background:${b.c||"transparent"}"></i></span><span class="mv">${fmtSets(n)}</span></button>`;}).join("")}</div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Tap a muscle to light only it on the body; tap again to show all.</p>`:""}`;
+  document.getElementById("wkAll").onclick=()=>{wkListOpen=!wkListOpen;if(!wkListOpen)wkFocus=null;renderWeek();};
+  document.getElementById("wkMus").querySelector(".mlist")?.addEventListener("click",e=>{const r=e.target.closest("[data-m]");if(!r)return;wkFocus=wkFocus===r.dataset.m?null:r.dataset.m;renderWeek();});
   const sets=ws.reduce((t,s)=>t+s.entries.reduce((u,e)=>u+doneLines(e).reduce((v,l)=>v+(num(l.sets)||1),0),0),0);
   const missed=Object.keys(NAMES).filter(k=>!c[k]).length;
   const A=ymd(a),n=ws.filter(workedOut).length,g=goalFor(A),st=streak(A),thisWk=weekOff===0;
@@ -1244,7 +1292,7 @@ function renderWeek(){
   if(gb)gb.onclick=()=>{const pk=document.getElementById("goalPick");pk.hidden=!pk.hidden;gb.setAttribute("aria-expanded",String(!pk.hidden));};
   document.getElementById("goalPick").onclick=e=>{const k=+e.target.dataset.goal;if(!k)return;setKey(A,k,"goals");save();renderWeek();};
   tellAppSummary();
-  document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${missed}</b><span>muscles not hit</span></div>`;
+  document.getElementById("wkStats").innerHTML=`<div class="stat"><b>${ws.length}</b><span>workouts</span></div><div class="stat"><b>${sets}</b><span>sets</span></div><div class="stat"><b>${Object.keys(NAMES).filter(k=>(ss[k]||0)<10).length}</b><span>muscles under 10 sets</span></div>`;
   document.getElementById("wkLog").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(a,i),k=ymd(d),list=ws.filter(s=>s.date===k);
     return `<div class="day"><div class="d">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b></div><div class="sess">${list.map(s=>`<button data-id="${esc(s.id)}">${esc(dayName(s.day))}${int(s.rating)?` · ${int(s.rating)}/10`:""} · ${s.entries.filter(e=>entryDone(e)).length} ex</button>`).join("")||'<span class="rest">rest</span>'}</div>${k<=today()?`<button class="addday" data-date="${k}" title="Log a workout on this day">+</button>`:""}</div>`;}).join("");
 }
